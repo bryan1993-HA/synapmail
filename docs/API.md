@@ -17,10 +17,10 @@ Nearly every route returns `{ data: T }` on success or `{ error: string }` on fa
 Two ways in, both handled transparently by route handlers that call `authenticate()` (`lib/apiAuth.ts`):
 
 1. **Session cookie** — the normal browser login (Auth.js v5). Used by the app itself and by every route not marked **Bearer** below.
-2. **API key (Bearer token)** — for scripts, agents, and integrations. Create one in **Settings → Clés API** (`POST /api/api-keys`); the raw key is shown exactly once, at creation, and looks like `syn_<48 hex chars>`. Send it as:
+2. **API key (Bearer token)** — for scripts, agents, and integrations. Create one in **Settings → Clés API** (`POST /api/api-keys`); the raw key is shown exactly once, at creation, and looks like `syn_<48 hex chars>`. Send it together with `X-Agent-Name`, the name of the agent making the call (required on every key request — see [Agent identification](#agent-identification)):
 
    ```bash
-   curl -H "Authorization: Bearer syn_..." https://your-instance/api/accounts
+   curl -H "Authorization: Bearer syn_..." -H "X-Agent-Name: invoice-bot" https://your-instance/api/accounts
    ```
 
 Only routes explicitly marked **🔑 Bearer** accept an API key — everything else requires the session cookie (some additionally require the `admin` role, marked **👑 Admin**). `middleware.ts` runs at the Edge and only checks that *some* credential (cookie or `Authorization` header) is present; the actual key lookup and hashing happens server-side in each route via `authenticate()`. A key stops working immediately on revoke (`DELETE /api/api-keys/[id]`, soft — sets `revoked_at`).
@@ -143,6 +143,7 @@ The prose here stays the reference for the side effects and the error cases a co
 - `403 Forbidden` — authenticated but missing the required role (admin routes) or a disabled feature (e.g. `REGISTRATION_ENABLED=false`).
 - `404 Not Found` — resource doesn't exist, or exists but isn't owned by the caller (ownership is enforced by a `WHERE ... AND user_id = $N` / `account_id` join on every query — a foreign id you don't own reads as 404, not 403).
 - `400 Bad Request` — missing/invalid required fields.
+- `422 Unprocessable Entity` — a Bearer request without a usable `X-Agent-Name` header: `{ error, code: 'agent_header_missing' | 'agent_header_invalid', field, docs }`, see [Agent identification](#agent-identification).
 - `409 Conflict` — duplicate unique constraint (e.g. registering an email that already exists).
 - `500 Internal Server Error` — `{ error: String(err) }`, generally an upstream IMAP/SMTP/DB failure.
 
@@ -806,13 +807,14 @@ Show a key's cleartext again. Session only by design — a key can never read it
 Where a key has been used from, aggregated over the same `api_key_requests` rows the log endpoint returns — nothing extra is collected. **Response** `{ data: ApiKeyIp[] }`, most recently seen first, where `ApiKeyIp = { ipAddress, firstSeen, lastSeen, callCount: number, isNew: boolean }`. `isNew` is true when the address was seen for the *first* time within the last 7 days: that is the signal that catches a stolen key, not the list itself. `404` if the key isn't the caller's. The address is whatever the app can see (the last hop of `X-Forwarded-For`, then `X-Real-IP`) — an application-level header, so it is only trustworthy if the reverse proxy is the only route to the app.
 
 ### `GET /api/api-keys/[id]/logs?limit=` — session only
-Per-key request log — every successful Bearer authentication against this key (not session-cookie requests) is logged fire-and-forget by `authenticate()` (`lib/apiAuth.ts`): method, path, IP (last hop of `X-Forwarded-For`, then `X-Real-IP`), timestamp. **Does not log the response status or body** — only that a request came in and was authenticated. `limit` defaults to 50, capped at 200. `404` if the key id isn't owned by the caller. Rows older than 30 days are purged automatically every 6h (`lib/scheduler.ts` → `processApiKeyLogCleanup`) — this is an audit trail, not permanent storage.
+Per-key request log — every successful Bearer authentication against this key (not session-cookie requests) is logged fire-and-forget by `authenticate()` (`lib/apiAuth.ts`): method, path, IP (last hop of `X-Forwarded-For`, then `X-Real-IP`), timestamp, and `agentName` — the `X-Agent-Name` the caller sent (see [Agent identification](#agent-identification)), `null` when the request was refused for lacking a usable one (`denialReason: 'agent'`, the received value in `denialDetail`). **Does not log the response status or body** — only that a request came in and was authenticated. `limit` defaults to 50, capped at 200. `404` if the key id isn't owned by the caller. Rows older than 30 days are purged automatically every 6h (`lib/scheduler.ts` → `processApiKeyLogCleanup`) — this is an audit trail, not permanent storage.
 
 **Response** `{ data: ApiKeyRequestLog[] }`, newest first:
 ```ts
 interface ApiKeyRequestLog {
   id: string; method: string; path: string
   ipAddress: string | null; createdAt: string
+  agentName: string | null   // the X-Agent-Name sent, null when the request was refused for it
 }
 ```
 

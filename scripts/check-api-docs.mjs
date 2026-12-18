@@ -30,13 +30,18 @@
  *   node scripts/check-api-docs.mjs --break=servers  (the contract served with its disk servers)
  *   node scripts/check-api-docs.mjs --break=searchscope (a search scope the doc never names)
  *   node scripts/check-api-docs.mjs --break=stream    (the contract silent on the NDJSON stream)
+ *   node scripts/check-api-docs.mjs --break=agent     (an operation without the X-Agent-Name parameter)
+ *   node scripts/check-api-docs.mjs --break=agentllms (llms.txt silent on the agent header)
  * The `--break` forms damage a COPY of one input and EXPECT the run to fail: a
  * battery that cannot fail proves nothing.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { registerHooks } from 'node:module'
 import { join, relative, sep } from 'node:path'
-import { API_DOC_PATH, LLMS_TXT_PATH, OPENAPI_FILE, OPENAPI_PATH, withServedOrigin } from '../lib/apiDocs.ts'
+import {
+  AGENT_DOC_HEADING, AGENT_HEADER, AGENT_HEADER_INVALID, AGENT_HEADER_MISSING, AGENT_NAME_MAX_LEN, AGENT_NAME_PATTERN,
+  API_DOC_PATH, LLMS_TXT_PATH, OPENAPI_FILE, OPENAPI_PATH, withServedOrigin,
+} from '../lib/apiDocs.ts'
 import { isPublicPath, PUBLIC_PATHS } from '../lib/publicPaths.ts'
 import { ROUTE_SCOPES } from '../lib/apiScopes.ts'
 import { appOrigin } from '../lib/appOrigin.ts'
@@ -401,7 +406,8 @@ check(
   'no instance host is written into the served files',
 )
 
-const llms = (await import(new URL('../lib/apiDocs.ts', import.meta.url))).buildLlmsTxt('https://example.test')
+let llms = (await import(new URL('../lib/apiDocs.ts', import.meta.url))).buildLlmsTxt('https://example.test')
+if (BREAK === 'agentllms') llms = llms.replaceAll(AGENT_HEADER, 'X-Agent')
 check(llms.startsWith('# '), 'llms.txt opens with its title, as llmstxt.org asks')
 check(/\n> /.test(llms), 'llms.txt carries the summary as a blockquote')
 check(llms.includes(`https://example.test${API_DOC_PATH}`), 'llms.txt links the reference at the calling origin')
@@ -603,6 +609,52 @@ const refsOf = node =>
 
 const danglingRefs = [...new Set(refsOf(contract))].filter(ref => !resolve(ref)).sort()
 check(danglingRefs.length === 0, 'every $ref of the contract resolves', danglingRefs.join('\n      '))
+
+// ---- Every Bearer request names its agent, and every document says so -------
+// Several agents may share one key; the barrier (`lib/apiAuth.ts`) refuses a key
+// request without `X-Agent-Name` with 422. A generated client that does not know
+// the parameter would never send it and would read every answer as 422.
+if (BREAK === 'agent') {
+  const [first] = Object.values(operations)
+  first.parameters = first.parameters.filter(p => resolveNode(p)?.name !== AGENT_HEADER)
+}
+const agentParamOf = operation =>
+  (operation.parameters ?? []).find(p => p.$ref && resolveNode(p)?.name === AGENT_HEADER)
+const withoutAgent = Object.keys(operations).filter(key => !agentParamOf(operations[key])).sort()
+check(
+  withoutAgent.length === 0,
+  `every operation of the contract references the ${AGENT_HEADER} parameter (one component, no copies)`,
+  withoutAgent.join('\n      '),
+)
+const agentParam = resolveNode(Object.values(operations).map(agentParamOf).find(Boolean))
+check(
+  agentParam?.in === 'header' && agentParam?.required === true,
+  'that parameter is a required header',
+  JSON.stringify(agentParam),
+)
+check(
+  agentParam?.schema?.pattern === AGENT_NAME_PATTERN && agentParam?.schema?.maxLength === AGENT_NAME_MAX_LEN,
+  'its pattern and maximum length are the ones the barrier enforces',
+  JSON.stringify(agentParam?.schema),
+)
+const without422 = Object.keys(operations)
+  .filter(key => {
+    const codes = resolveNode(operations[key].responses?.['422'])?.content?.['application/json']?.schema
+    return !(resolveNode(codes)?.properties?.code?.enum ?? []).includes(AGENT_HEADER_MISSING)
+  })
+  .sort()
+check(
+  without422.length === 0,
+  `every operation answers 422 with the \`${AGENT_HEADER_MISSING}\` / \`${AGENT_HEADER_INVALID}\` shape`,
+  without422.join('\n      '),
+)
+check(llms.includes(AGENT_HEADER) && llms.includes('422'), `llms.txt tells an agent to send ${AGENT_HEADER}, and what refuses it`)
+check(
+  new RegExp(`^###\\s+${AGENT_DOC_HEADING}\\s*$`, 'm').test(docText) &&
+    docText.includes(AGENT_HEADER_MISSING) &&
+    docText.includes(AGENT_HEADER_INVALID),
+  `the document has its “${AGENT_DOC_HEADING}” section and names both refusal codes`,
+)
 
 // The contract is SERVED, and reachable before a key exists.
 check(
