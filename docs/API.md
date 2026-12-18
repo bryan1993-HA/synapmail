@@ -29,7 +29,7 @@ Only routes explicitly marked **🔑 Bearer** accept an API key — everything e
 
 Several agents may share one key, and the request journal would then say which key called, never which agent. So **every request that carries a Bearer key must also carry `X-Agent-Name`**, a stable name for the agent making the call. A browser session never sends it.
 
-- Format: 1 to 100 printable ASCII characters (`0x20`–`0x7E`), no leading or trailing space — `invoice-bot`, `Claude (billing)`, `crm-sync/2`. Never trimmed, never defaulted.
+- Format: 1 to 100 printable ASCII characters (`0x20`–`0x7E`), no leading or trailing space — `invoice-bot`, `billing assistant (v2)`, `crm-sync/2`. Never trimmed, never defaulted.
 - Missing or empty → `422 { error, code: 'agent_header_missing', field: 'X-Agent-Name', docs }`.
 - Wrong format → `422 { error, code: 'agent_header_invalid', field: 'X-Agent-Name', docs }`, the received value quoted in `error`.
 - `docs` is the address of this section on the instance you called.
