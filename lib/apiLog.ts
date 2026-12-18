@@ -23,7 +23,7 @@
 import { query } from './db'
 
 /** Pourquoi une requête a été refusée, dans le vocabulaire de la barrière elle-même. */
-export type DenialReason = 'unauthenticated' | 'scope' | 'account' | 'share' | 'ip' | 'password'
+export type DenialReason = 'unauthenticated' | 'scope' | 'account' | 'share' | 'ip' | 'password' | 'agent'
 
 /** L'état d'une ligne en cours, le temps que la requête se déroule. */
 type PendingLog = {
@@ -71,13 +71,15 @@ export function clientIp(req: Request): string | null {
  * au retour — c'est-à-dire bien plus tard. Une erreur de base ne fait pas échouer
  * la requête : un journal est un journal.
  */
-export function openLog(req: Request, apiKeyId: string): void {
+export function openLog(req: Request, apiKeyId: string, agentName: string | null): void {
   const url = new URL(req.url)
 
+  // `agentName` is the VALIDATED header value, or null when the barrier is about
+  // to refuse it — a refused value goes to `denial_detail`, never to this column.
   const id = query<{ id: string }>(
-    `INSERT INTO api_key_requests (api_key_id, method, path, ip_address)
-     VALUES ($1, $2, $3, $4) RETURNING id`,
-    [apiKeyId, req.method, url.pathname, clientIp(req)]
+    `INSERT INTO api_key_requests (api_key_id, method, path, ip_address, agent_name)
+     VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+    [apiKeyId, req.method, url.pathname, clientIp(req), agentName]
   )
     .then(rows => rows[0]?.id ?? null)
     .catch(() => null)

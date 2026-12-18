@@ -38,6 +38,7 @@ import crypto from 'node:crypto'
 import { ImapFlow } from 'imapflow'
 import { decrypt } from '../lib/encrypt.ts'
 import { HIDDEN_CONTENT_KINDS, UNTRUSTED_FIELDS } from '../lib/promptGuard.ts'
+import { AGENT_HEADER } from '../lib/apiDocs.ts'
 
 const FOLDER = 'Tests-lane'
 /** An IMAP APPEND has to become visible to the route's own IMAP connection. */
@@ -158,7 +159,7 @@ const asSession = async (path, init = {}) => {
   return res
 }
 const asMachine = (path) =>
-  fetch(`${BASE}${path}`, { headers: { authorization: `Bearer ${RAW_KEY}` } })
+  fetch(`${BASE}${path}`, { headers: { authorization: `Bearer ${RAW_KEY}`, [AGENT_HEADER]: 'check-prompt-guard' } })
 
 const messagePath = (uid) => `/api/messages/${uid}?account=${acc.id}&folder=${encodeURIComponent(FOLDER)}`
 const listPath = () => `/api/messages?account=${acc.id}&folder=${encodeURIComponent(FOLDER)}&perPage=10`

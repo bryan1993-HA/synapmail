@@ -556,7 +556,10 @@
     "apiKeys": {
       "docsTitle": "Documentation de l'API",
       "docsDescription": "La référence que cette instance sert : chaque route, ses paramètres et son mode d'accès. Lisible sans clé.",
-      "docsLink": "Ouvrir la référence"
+      "docsLink": "Ouvrir la référence",
+      "denialAgentMissing": "En-tête {header} absent : l'appel n'a pas nommé son agent",
+      "denialAgentInvalid": "En-tête {header} invalide : {value}",
+      "agentHeaderHint": "Chaque appel fait avec cette clé doit porter l'en-tête {header} qui nomme l'agent (par exemple {example}), sinon il est refusé."
     }
   },
   "admin": {

@@ -6,6 +6,24 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ---
 
 ## [Unreleased]
+### Changed
+- **Changement de contrat — toute requête avec une clé API doit porter l'en-tête `X-Agent-Name`** (`lib/apiDocs.ts`,
+  `lib/apiAuth.ts`, `lib/apiLog.ts`, `lib/db.ts`) : plusieurs agents partagent parfois la même clé, et le journal des
+  appels (Réglages → Clés API → Activité) disait quelle clé avait parlé, jamais quel agent. L'en-tête nomme l'agent
+  (1 à 100 caractères ASCII imprimables, sans espace en tête ni en fin ; jamais tronqué, jamais remplacé par un défaut) ;
+  il est contrôlé juste après la reconnaissance de la clé, avant l'adresse, la portée et la boîte, et refusé en `422`
+  `{ error, code: agent_header_missing | agent_header_invalid, field, docs }`, la valeur reçue citée et `docs` pointant la
+  section « Agent identification » de `/api/docs` sur l'instance appelée. Le nom est écrit sur la ligne du journal
+  (`api_key_requests.agent_name`, colonne ajoutée au démarrage), servi par `GET /api/api-keys/[id]/logs` (`agentName`) et
+  affiché sur chaque ligne d'activité ; un refus y apparaît avec le motif `agent` et la valeur reçue (textes en/fr/zh), et
+  le cadre « clé révélée » rappelle la règle. **Les clients Bearer existants doivent ajouter l'en-tête** ; une session
+  navigateur n'est pas concernée. Documentation mise à jour : `/llms.txt`, `docs/API.md` (section, curl, erreurs, journal),
+  `docs/openapi.json` (paramètre `components.parameters.AgentName` référencé par chaque opération + réponse `422`
+  partagée), `README.md`. Bancs : `scripts/check-api-agent-header.mjs` (barrière, journal, session inchangée, lien `docs`
+  vers une ancre réelle ; `--negative`), `scripts/check-api-agent-display.mjs` (écran rendu dans les trois langues ;
+  trois `--break=`), `scripts/check-api-docs.mjs` étendu (chaque opération du contrat porte le paramètre et le `422`,
+  `llms.txt` nomme l'en-tête ; `--break=agent`, `--break=agentllms`).
+
 ### Fixed
 - **L'aperçu du favicon choisi par l'administrateur ne passe plus par une URL dérivée du fichier**
   (`components/admin/BrandingSection.tsx`) : l'analyse CodeQL signalait en « haute » le fichier choisi → `URL.createObjectURL()`

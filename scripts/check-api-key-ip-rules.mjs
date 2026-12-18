@@ -35,6 +35,7 @@ import crypto from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import pg from 'pg'
 import { ipAllowed, sanitizeIpRules, validateIpRules } from '../lib/apiKeyIpRules.ts'
+import { AGENT_HEADER } from '../lib/apiDocs.ts'
 
 for (const file of ['../.env', '../.env.local']) {
   const path = new URL(file, import.meta.url)
@@ -79,6 +80,7 @@ const from = ip => NEGATIVE ? ALLOWED_IP : ip
 const call = async (path, { method = 'GET', key, cookie, ip, body } = {}) => {
   const headers = {}
   if (key) headers.authorization = `Bearer ${key}`
+  if (key) headers[AGENT_HEADER] = 'check-api-key-ip-rules'
   if (cookie) headers.cookie = cookie
   if (ip) headers['x-forwarded-for'] = ip
   if (body) headers['content-type'] = 'application/json'

@@ -16,6 +16,7 @@ type LogRow = {
   account_id: string | null
   denial_reason: ApiKeyRequestLog['denialReason']
   denial_detail: string | null
+  agent_name: string | null
 }
 
 // GET /api/api-keys/[id]/logs?limit=50 — most recent Bearer requests logged for this key
@@ -38,7 +39,7 @@ export async function GET(
 
     const rows = await query<LogRow>(
       `SELECT id, method, path, ip_address, created_at,
-              status, duration_ms, account_id, denial_reason, denial_detail
+              status, duration_ms, account_id, denial_reason, denial_detail, agent_name
        FROM api_key_requests WHERE api_key_id = $1
        ORDER BY created_at DESC LIMIT $2`,
       [params.id, limit]
@@ -56,6 +57,7 @@ export async function GET(
         accountId: r.account_id,
         denialReason: r.denial_reason,
         denialDetail: r.denial_detail,
+        agentName: r.agent_name,
       })),
     })
   } catch (err) {

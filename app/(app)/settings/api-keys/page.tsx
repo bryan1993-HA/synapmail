@@ -11,7 +11,7 @@ import type { ApiKey, ApiKeyIp, ApiKeyRequestLog } from '@/types/account'
 import { API_KEY_NEW_IP_DAYS } from '@/types/account'
 import { WORLD_VIEWBOX, WORLD_LAND_PATH, lonToX, latToY } from '@/lib/worldMap'
 import { SettingsPage, SettingsHeader, SettingsSection } from '@/components/settings/primitives'
-import { API_DOC_PATH } from '@/lib/apiDocs'
+import { API_DOC_PATH, AGENT_HEADER, AGENT_NAME_EXAMPLE } from '@/lib/apiDocs'
 import { ALL_SCOPES, API_SCOPES, type ApiScope } from '@/lib/apiScopes'
 import { AccountAvatar } from '@/components/layout/AccountAvatar'
 import type { EmailAccount } from '@/types/account'
@@ -248,8 +248,15 @@ function formatDateTime(iso: string) {
  * (`lib/apiLog.ts`), le détail porte ce qui manquait : une portée — dont le libellé
  * est celui de `API_SCOPES`, jamais réécrit ici — ou une boîte, nommée par sa bulle.
  */
-function denialLabel(log: ApiKeyRequestLog): string | null {
+function denialLabel(log: ApiKeyRequestLog, t: ReturnType<typeof useTranslations>): string | null {
   if (!log.denialReason) return null
+  // A Bearer call without a valid agent name: the refused value, if any, is quoted so
+  // the owner sees what the agent actually sent.
+  if (log.denialReason === 'agent') {
+    return log.denialDetail
+      ? t('denialAgentInvalid', { header: AGENT_HEADER, value: log.denialDetail })
+      : t('denialAgentMissing', { header: AGENT_HEADER })
+  }
   if (log.denialReason === 'scope') {
     const scope = log.denialDetail as ApiScope | null
     return scope && scope in API_SCOPES ? `Autorisation manquante : ${API_SCOPES[scope]}` : 'Autorisation manquante'
@@ -272,13 +279,19 @@ function denialLabel(log: ApiKeyRequestLog): string | null {
 function ActivityRow({ log, accounts }: { log: ApiKeyRequestLog; accounts: EmailAccount[] }) {
   const rank = accounts.findIndex(a => a.id === log.accountId)
   const account = rank >= 0 ? accounts[rank] : null
-  const denial = denialLabel(log)
+  const t = useTranslations('settings.apiKeys')
+  const denial = denialLabel(log, t)
   const ok = log.status !== null && log.status < 400
 
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
       <span className="shrink-0 w-14 font-mono font-medium text-muted-foreground">{log.method}</span>
       <span className="min-w-0 flex-1 truncate font-mono">{log.path}</span>
+      {log.agentName && (
+        <span className="max-w-[12rem] shrink-0 truncate text-muted-foreground" title={log.agentName}>
+          {log.agentName}
+        </span>
+      )}
       <span
         className={cn(
           'shrink-0 rounded px-1.5 py-0.5 font-mono font-medium',
@@ -296,7 +309,7 @@ function ActivityRow({ log, accounts }: { log: ApiKeyRequestLog; accounts: Email
       <span className="shrink-0 text-muted-foreground">{log.ipAddress ?? '—'}</span>
       <span className="shrink-0 text-muted-foreground">{formatDateTime(log.createdAt)}</span>
       {denial && (
-        <span className="w-full text-[11px] text-red-700 dark:text-red-400">
+        <span className="w-full break-all text-[11px] text-red-700 dark:text-red-400">
           {denial}
           {(log.denialReason === 'account' || log.denialReason === 'share') && account
             ? ` — ${account.name || account.email}`
@@ -612,6 +625,9 @@ export default function ApiKeysPage() {
               {copied ? 'Copié' : 'Copier'}
             </Button>
           </div>
+          <p className="mt-3 text-xs text-muted-foreground" data-agent-header-hint>
+            {tDocs('agentHeaderHint', { header: AGENT_HEADER, example: AGENT_NAME_EXAMPLE })}
+          </p>
           <Button size="sm" variant="ghost" className="mt-3" onClick={() => setRevealedKey(null)}>
             J&apos;ai copié ma clé
           </Button>
@@ -725,6 +741,8 @@ export default function ApiKeysPage() {
                     onClick={() => setExpandedKeyId(expanded ? null : key.id)}
                     className="h-8 px-2.5 flex items-center gap-1.5 rounded text-xs text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
                     title="Voir l'activité récente"
+                    aria-expanded={expanded}
+                    data-api-key-activity={key.id}
                   >
                     <Activity className="w-3.5 h-3.5" />
                     {key.requestCount24h > 0 ? `${key.requestCount24h} / 24h` : 'Activité'}

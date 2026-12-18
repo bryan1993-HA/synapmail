@@ -60,6 +60,7 @@ import {
   UNSUBSCRIBE_TIMEOUT_MS,
 } from '../lib/subscriptions.ts'
 import { MAX_UNSUBSCRIBE_BATCH } from '../lib/subscriptionsContract.ts'
+import { AGENT_HEADER } from '../lib/apiDocs.ts'
 
 const ok = label => console.log(`  ok  ${label}`)
 /** Header separator, so a fixture never has to escape it inline. */
@@ -664,7 +665,7 @@ async function checkHistory(BASE, pool, ownAccountId, ownKey, makeKeyFor) {
   const bad = msg => { console.error(`  KO  ${msg}`); failures += 1 }
   const history = (key, account) =>
     fetch(`${BASE}/api/subscriptions/unsubscribed${account ? `?account=${account}` : ''}`, {
-      headers: { authorization: `Bearer ${key}` },
+      headers: { authorization: `Bearer ${key}`, [AGENT_HEADER]: 'check-subscriptions' },
     }).then(async r => ({ status: r.status, body: await r.json() }))
 
   // A mailbox belonging to SOMEBODY ELSE, and a key of theirs — the control.
@@ -694,7 +695,7 @@ async function checkHistory(BASE, pool, ownAccountId, ownKey, makeKeyFor) {
     // No message of that sender is in the folder — the entry comes from the
     // database, which is exactly what "outlives the cleaning" means.
     const listed = await fetch(`${BASE}/api/subscriptions?account=${ownAccountId}&folder=INBOX`, {
-      headers: { authorization: `Bearer ${ownKey}` },
+      headers: { authorization: `Bearer ${ownKey}`, [AGENT_HEADER]: 'check-subscriptions' },
     }).then(r => r.json())
     if ((listed.data ?? []).some(g => g.sender?.address === HISTORY_SENDER)) {
       bad('the bench sender is actually in the mailbox — the check below would prove nothing')
@@ -886,7 +887,7 @@ if (process.argv.includes('--live')) {
   try {
     const url = `${BASE}/api/subscriptions?account=${acc.id}&folder=INBOX`
     const started = Date.now()
-    const res = await fetch(url, { headers: { authorization: `Bearer ${RAW_KEY}` } })
+    const res = await fetch(url, { headers: { authorization: `Bearer ${RAW_KEY}`, [AGENT_HEADER]: 'check-subscriptions' } })
     const elapsedMs = Date.now() - started
     const payload = await res.json()
     if (res.status !== 200) {
@@ -918,7 +919,7 @@ if (process.argv.includes('--live')) {
     }
     // The ids of one mailbox must mean nothing without that mailbox.
     const unknown = await fetch(`${BASE}/api/subscriptions?account=${'0'.repeat(8)}-0000-0000-0000-000000000000`, {
-      headers: { authorization: `Bearer ${RAW_KEY}` },
+      headers: { authorization: `Bearer ${RAW_KEY}`, [AGENT_HEADER]: 'check-subscriptions' },
     })
     if (unknown.status !== 404) bad(`an unknown account id answered ${unknown.status}, expected 404`)
     else console.log('  ok  an unknown account id answers 404, leaking nothing')
@@ -930,7 +931,7 @@ if (process.argv.includes('--live')) {
     // Refused BEFORE any network call: the ceiling, and the empty body.
     const tooMany = await fetch(`${BASE}/api/subscriptions/unsubscribe`, {
       method: 'POST',
-      headers: { authorization: `Bearer ${RAW_KEY}`, 'Content-Type': 'application/json' },
+      headers: { authorization: `Bearer ${RAW_KEY}`, [AGENT_HEADER]: 'check-subscriptions', 'Content-Type': 'application/json' },
       body: JSON.stringify({ account: acc.id, ids: Array.from({ length: MAX_UNSUBSCRIBE_BATCH + 1 }, (_, i) => String(i)) }),
     })
     if (tooMany.status !== 400) bad(`${MAX_UNSUBSCRIBE_BATCH + 1} ids answered ${tooMany.status}, expected 400`)
@@ -939,7 +940,7 @@ if (process.argv.includes('--live')) {
     // An id that belongs to no group: `not_found`, and NOT ONE unsubscribe sent.
     const forged = await fetch(`${BASE}/api/subscriptions/unsubscribe`, {
       method: 'POST',
-      headers: { authorization: `Bearer ${RAW_KEY}`, 'Content-Type': 'application/json' },
+      headers: { authorization: `Bearer ${RAW_KEY}`, [AGENT_HEADER]: 'check-subscriptions', 'Content-Type': 'application/json' },
       body: JSON.stringify({ account: acc.id, ids: ['f'.repeat(24)] }),
     })
     const forgedBody = await forged.json()
@@ -963,7 +964,7 @@ if (process.argv.includes('--live')) {
 
     // The history route, on the same real mailbox and through the same Bearer key.
     const histRes = await fetch(`${BASE}/api/subscriptions/unsubscribed?account=${acc.id}`, {
-      headers: { authorization: `Bearer ${RAW_KEY}` },
+      headers: { authorization: `Bearer ${RAW_KEY}`, [AGENT_HEADER]: 'check-subscriptions' },
     })
     const histBody = await histRes.json()
     if (histRes.status !== 200 || !Array.isArray(histBody.data)) {
@@ -975,7 +976,7 @@ if (process.argv.includes('--live')) {
     if (histAnon.status !== 401) bad(`the history without a credential answered ${histAnon.status}, expected 401`)
     else console.log('  ok  the history without a credential answers 401')
     const histUnknown = await fetch(`${BASE}/api/subscriptions/unsubscribed?account=${'0'.repeat(8)}-0000-0000-0000-000000000000`, {
-      headers: { authorization: `Bearer ${RAW_KEY}` },
+      headers: { authorization: `Bearer ${RAW_KEY}`, [AGENT_HEADER]: 'check-subscriptions' },
     })
     if (histUnknown.status !== 404) bad(`the history on an unknown account answered ${histUnknown.status}, expected 404`)
     else console.log('  ok  the history on an unknown account answers 404')

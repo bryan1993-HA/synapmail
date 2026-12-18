@@ -1,5 +1,6 @@
 import { Pool } from 'pg'
 import { LEGACY_SCOPES, OPT_IN_SCOPES } from '@/lib/apiScopes'
+import { AGENT_NAME_MAX_LEN } from '@/lib/apiDocs'
 import { TRANSLATE_MODE_DEFAULT } from '@/lib/quickTranslate'
 import { ACTIVE_SHARE_SQL } from '@/lib/accountAccess'
 
@@ -416,6 +417,9 @@ export async function initDb(): Promise<void> {
   await query(`ALTER TABLE api_key_requests ADD COLUMN IF NOT EXISTS account_id UUID`)
   await query(`ALTER TABLE api_key_requests ADD COLUMN IF NOT EXISTS denial_reason VARCHAR(20)`)
   await query(`ALTER TABLE api_key_requests ADD COLUMN IF NOT EXISTS denial_detail TEXT`)
+  // WHICH AGENT spoke through the key (`X-Agent-Name`, lib/apiDocs.ts) — null on a
+  // refused header and on rows written before the header existed.
+  await query(`ALTER TABLE api_key_requests ADD COLUMN IF NOT EXISTS agent_name VARCHAR(${AGENT_NAME_MAX_LEN})`)
 
   // OÙ une adresse a été vue (lot P15) — le résultat d'ip-api.com, écrit à la PREMIÈRE
   // apparition de l'adresse et relu ensuite. C'est cette table qui fait la différence entre

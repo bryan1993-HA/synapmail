@@ -556,7 +556,10 @@
     "apiKeys": {
       "docsTitle": "API documentation",
       "docsDescription": "The reference this instance serves: every route, its parameters and its access mode. Readable without a key.",
-      "docsLink": "Open the reference"
+      "docsLink": "Open the reference",
+      "denialAgentMissing": "Missing {header} header: the call did not name its agent",
+      "denialAgentInvalid": "Invalid {header} header: {value}",
+      "agentHeaderHint": "Every call made with this key must carry the {header} header naming the agent (for example {example}), otherwise it is refused."
     }
   },
   "admin": {

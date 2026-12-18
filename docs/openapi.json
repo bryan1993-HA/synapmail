@@ -72,6 +72,11 @@
         "operationId": "listAccounts",
         "summary": "List the caller's mailboxes",
         "description": "Each mailbox carries its authoritative INBOX unread count and the state of its prompt-injection guard.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AgentName"
+          }
+        ],
         "responses": {
           "200": {
             "description": "The mailboxes, owned and shared.",
@@ -97,6 +102,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "422": {
+            "$ref": "#/components/responses/AgentHeaderRefused"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
@@ -109,6 +117,11 @@
         "operationId": "createAccount",
         "summary": "Add a mailbox",
         "description": "Registers an IMAP/SMTP mailbox. The credentials are encrypted at rest; no connection is opened here. Requires the `accounts:create` scope; a key without it gets 403 naming it.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AgentName"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -197,6 +210,9 @@
           "403": {
             "$ref": "#/components/responses/Forbidden"
           },
+          "422": {
+            "$ref": "#/components/responses/AgentHeaderRefused"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
@@ -212,6 +228,9 @@
         "summary": "The folder tree of one mailbox",
         "description": "Special-use folders are detected by RFC 6154 flag first, then by name, and sorted first. An unknown mailbox reads as an empty list, not an error.",
         "parameters": [
+          {
+            "$ref": "#/components/parameters/AgentName"
+          },
           {
             "$ref": "#/components/parameters/AccountQuery"
           }
@@ -241,6 +260,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "422": {
+            "$ref": "#/components/responses/AgentHeaderRefused"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
@@ -253,6 +275,11 @@
         "operationId": "createFolder",
         "summary": "Create a folder",
         "description": "With `parent`, the folder is created underneath it using the server's own hierarchy delimiter — never a slash written by the caller. Needs the `organize` permission.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AgentName"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -299,6 +326,9 @@
           "409": {
             "$ref": "#/components/responses/Conflict"
           },
+          "422": {
+            "$ref": "#/components/responses/AgentHeaderRefused"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
@@ -311,6 +341,11 @@
         "operationId": "renameFolder",
         "summary": "Rename a folder in place",
         "description": "The folder keeps its parent; only its last segment changes. A special-use folder is never renamable. Needs `organize`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AgentName"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -357,6 +392,9 @@
           "409": {
             "$ref": "#/components/responses/Conflict"
           },
+          "422": {
+            "$ref": "#/components/responses/AgentHeaderRefused"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
@@ -370,6 +408,9 @@
         "summary": "Delete a folder",
         "description": "Never a special-use folder, and never one that has children. Needs the `delete` permission.",
         "parameters": [
+          {
+            "$ref": "#/components/parameters/AgentName"
+          },
           {
             "$ref": "#/components/parameters/AccountQuery"
           },
@@ -422,6 +463,9 @@
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
+          "422": {
+            "$ref": "#/components/responses/AgentHeaderRefused"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
@@ -436,6 +480,11 @@
         "operationId": "runFolderAction",
         "summary": "Act on a folder's content",
         "description": "`markRead` needs `organize`; `empty` needs `delete` and only ever applies to the trash or the junk folder; `count` needs nothing beyond read and is meant for the confirmation that names how many messages are about to go.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AgentName"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -514,6 +563,9 @@
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
+          "422": {
+            "$ref": "#/components/responses/AgentHeaderRefused"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
@@ -529,6 +581,9 @@
         "summary": "One page of one folder",
         "description": "A live IMAP read, not a database-only one. Snoozed messages are filtered out and `total` is adjusted. NON-STANDARD ENVELOPE: a bare object, not `{ data }`.",
         "parameters": [
+          {
+            "$ref": "#/components/parameters/AgentName"
+          },
           {
             "$ref": "#/components/parameters/AccountQuery"
           },
@@ -605,6 +660,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "422": {
+            "$ref": "#/components/responses/AgentHeaderRefused"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
@@ -625,6 +683,9 @@
         "summary": "One message, headers and body",
         "description": "NON-STANDARD ENVELOPE: the message object itself, not `{ data }`. `account` is required here.",
         "parameters": [
+          {
+            "$ref": "#/components/parameters/AgentName"
+          },
           {
             "$ref": "#/components/parameters/AccountQueryRequired"
           },
@@ -664,6 +725,9 @@
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
+          "422": {
+            "$ref": "#/components/responses/AgentHeaderRefused"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
@@ -676,6 +740,9 @@
         "operationId": "flagMessage",
         "summary": "Mark one message read or starred",
         "parameters": [
+          {
+            "$ref": "#/components/parameters/AgentName"
+          },
           {
             "$ref": "#/components/parameters/AccountQueryRequired"
           },
@@ -715,6 +782,9 @@
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
+          "422": {
+            "$ref": "#/components/responses/AgentHeaderRefused"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
@@ -728,6 +798,9 @@
         "summary": "Delete one message",
         "description": "IMAP `\\Deleted` then expunge. Needs the `delete` permission on the mailbox.",
         "parameters": [
+          {
+            "$ref": "#/components/parameters/AgentName"
+          },
           {
             "$ref": "#/components/parameters/AccountQueryRequired"
           },
@@ -748,6 +821,9 @@
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
+          "422": {
+            "$ref": "#/components/responses/AgentHeaderRefused"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
@@ -761,6 +837,11 @@
         ],
         "operationId": "bulkFlagOrMoveMessages",
         "summary": "Mark or move a set of messages",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AgentName"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -818,6 +899,9 @@
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
+          "422": {
+            "$ref": "#/components/responses/AgentHeaderRefused"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
@@ -829,6 +913,11 @@
         ],
         "operationId": "bulkDeleteMessages",
         "summary": "Delete a set of messages",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AgentName"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -872,6 +961,9 @@
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
+          "422": {
+            "$ref": "#/components/responses/AgentHeaderRefused"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
@@ -887,6 +979,9 @@
         "summary": "Server-side search in one folder, every folder, or every mailbox",
         "description": "From, to, cc and subject, through the IMAP server's own SEARCH — not the body. Under two characters the answer is an empty list, not an error. NON-STANDARD ENVELOPE: `{ messages, total, fields }`, not `{ data }`. `scope` widens the search; `stream=1` (scopes `all` and `accounts` only) turns the answer into NDJSON, one line per folder — read the `Content-Type` before calling `json()` on the body.",
         "parameters": [
+          {
+            "$ref": "#/components/parameters/AgentName"
+          },
           {
             "name": "q",
             "in": "query",
@@ -936,6 +1031,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "422": {
+            "$ref": "#/components/responses/AgentHeaderRefused"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
@@ -951,6 +1049,9 @@
         "summary": "One conversation, oldest first",
         "description": "Groups by normalised subject: the reply and forward prefixes are stripped recursively. NON-STANDARD ENVELOPE: `{ messages }`, not `{ data }`.",
         "parameters": [
+          {
+            "$ref": "#/components/parameters/AgentName"
+          },
           {
             "name": "subject",
             "in": "query",
@@ -977,6 +1078,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "422": {
+            "$ref": "#/components/responses/AgentHeaderRefused"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
@@ -991,6 +1095,11 @@
         "operationId": "sendMessage",
         "summary": "Send a message",
         "description": "Sends at once, appends a copy to the mailbox's Sent folder and records the recipients as contacts. Needs the `send` permission on the mailbox.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AgentName"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -1041,11 +1150,24 @@
                     "maxItems": 20,
                     "items": {
                       "type": "object",
-                      "required": ["filename", "content"],
+                      "required": [
+                        "filename",
+                        "content"
+                      ],
                       "properties": {
-                        "filename": { "type": "string", "description": "Sanitised server-side: never used as a path, cut to 100 characters." },
-                        "content": { "type": "string", "format": "byte", "description": "The file's bytes in base64. Invalid base64 is refused, never silently truncated." },
-                        "contentType": { "type": "string", "description": "Defaults to application/octet-stream when absent or not a valid MIME type." }
+                        "filename": {
+                          "type": "string",
+                          "description": "Sanitised server-side: never used as a path, cut to 100 characters."
+                        },
+                        "content": {
+                          "type": "string",
+                          "format": "byte",
+                          "description": "The file's bytes in base64. Invalid base64 is refused, never silently truncated."
+                        },
+                        "contentType": {
+                          "type": "string",
+                          "description": "Defaults to application/octet-stream when absent or not a valid MIME type."
+                        }
                       }
                     }
                   }
@@ -1073,6 +1195,9 @@
           "413": {
             "description": "An attachment ceiling was crossed. The body names it: `{ error, limit, filename? }`."
           },
+          "422": {
+            "$ref": "#/components/responses/AgentHeaderRefused"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
@@ -1087,6 +1212,9 @@
         "operationId": "listContacts",
         "summary": "Search the addresses seen in the mail",
         "parameters": [
+          {
+            "$ref": "#/components/parameters/AgentName"
+          },
           {
             "name": "q",
             "in": "query",
@@ -1157,6 +1285,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "422": {
+            "$ref": "#/components/responses/AgentHeaderRefused"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
@@ -1169,6 +1300,11 @@
         "operationId": "createContact",
         "summary": "Add a contact by hand",
         "description": "An address already seen is updated rather than duplicated. Requires the `contacts:write` scope; a key without it gets 403 naming it.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AgentName"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -1231,6 +1367,9 @@
           "403": {
             "$ref": "#/components/responses/Forbidden"
           },
+          "422": {
+            "$ref": "#/components/responses/AgentHeaderRefused"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
@@ -1244,6 +1383,9 @@
         "summary": "Forget the addresses seen once",
         "description": "Only `oneshots=true` is accepted, and it spares starred and hand-made contacts. Requires the `contacts:write` scope; a key without it gets 403 naming it.",
         "parameters": [
+          {
+            "$ref": "#/components/parameters/AgentName"
+          },
           {
             "name": "oneshots",
             "in": "query",
@@ -1290,6 +1432,9 @@
           "403": {
             "$ref": "#/components/responses/Forbidden"
           },
+          "422": {
+            "$ref": "#/components/responses/AgentHeaderRefused"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
@@ -1305,6 +1450,9 @@
         "summary": "The newsletters of one mailbox",
         "description": "Reads headers only, over the 400 most recent messages of the folder; a body is never read. `folder` and `uids` are what a cleaning agent hands straight to the bulk routes.",
         "parameters": [
+          {
+            "$ref": "#/components/parameters/AgentName"
+          },
           {
             "$ref": "#/components/parameters/AccountQueryRequired"
           },
@@ -1346,6 +1494,9 @@
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
+          "422": {
+            "$ref": "#/components/responses/AgentHeaderRefused"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
@@ -1360,6 +1511,11 @@
         "operationId": "unsubscribeFromLists",
         "summary": "Leave the named lists",
         "description": "The caller names ids and nothing else — never a URL, never an address: the server re-reads the headers of each group and decides from them alone. At most 50 ids per call, at most 8 left at a time. Needs the `send` permission.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AgentName"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -1426,6 +1582,9 @@
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
+          "422": {
+            "$ref": "#/components/responses/AgentHeaderRefused"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
@@ -1441,6 +1600,9 @@
         "summary": "The lists already left",
         "description": "Read from the database, so it survives the cleaning: once the messages are filed away the group leaves the list route, and stays here. Without `account`, every mailbox the caller may read.",
         "parameters": [
+          {
+            "$ref": "#/components/parameters/AgentName"
+          },
           {
             "$ref": "#/components/parameters/AccountQuery"
           }
@@ -1473,6 +1635,9 @@
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
+          "422": {
+            "$ref": "#/components/responses/AgentHeaderRefused"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
@@ -1481,14 +1646,43 @@
     },
     "/api/subscriptions/history": {
       "get": {
-        "tags": ["Subscriptions"],
+        "tags": [
+          "Subscriptions"
+        ],
         "operationId": "countSubscriptionHistory",
         "summary": "Count one newsletter's whole history",
         "description": "Counts, across every folder of the mailbox except the sent, the drafts and the trash, the messages of one newsletter — including the ones the list route never sees, since it reads only the most recent messages of a single folder. Read only: nothing is moved. A slow call on a mailbox with many folders, so count once and then purge.",
         "parameters": [
-          { "name": "account", "in": "query", "required": true, "schema": { "type": "string" }, "description": "The mailbox id." },
-          { "name": "id", "in": "query", "required": true, "schema": { "type": "string" }, "description": "An id the list route answered." },
-          { "name": "folder", "in": "query", "schema": { "type": "string", "default": "INBOX" }, "description": "The folder the id was listed from — where it is resolved back to a newsletter." }
+          {
+            "$ref": "#/components/parameters/AgentName"
+          },
+          {
+            "name": "account",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The mailbox id."
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "An id the list route answered."
+          },
+          {
+            "name": "folder",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "INBOX"
+            },
+            "description": "The folder the id was listed from — where it is resolved back to a newsletter."
+          }
         ],
         "responses": {
           "200": {
@@ -1497,37 +1691,77 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["data"],
-                  "properties": { "data": { "$ref": "#/components/schemas/SubscriptionHistory" } }
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SubscriptionHistory"
+                    }
+                  }
                 }
               }
             }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
-          "401": { "$ref": "#/components/responses/Unauthorized" },
-          "404": { "$ref": "#/components/responses/NotFound" },
-          "500": { "$ref": "#/components/responses/ServerError" }
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/AgentHeaderRefused"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
         }
       }
     },
     "/api/subscriptions/purge": {
       "post": {
-        "tags": ["Subscriptions"],
+        "tags": [
+          "Subscriptions"
+        ],
         "operationId": "purgeSubscriptionHistory",
         "summary": "Move one newsletter's whole history to the trash",
         "description": "Moves every message of a newsletter to the mailbox's trash — never a permanent deletion, never an expunge, so a mistake stays recoverable. `expected` is the total the count route answered; the purge refuses and moves nothing when the mailbox no longer holds that number. Needs the `delete` permission.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AgentName"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["account", "id", "expected"],
+                "required": [
+                  "account",
+                  "id",
+                  "expected"
+                ],
                 "properties": {
-                  "account": { "type": "string" },
-                  "id": { "type": "string", "description": "An id the list route answered." },
-                  "expected": { "type": "integer", "minimum": 0, "description": "The `total` answered by the count route. A different number refuses." },
-                  "folder": { "type": "string", "default": "INBOX" }
+                  "account": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string",
+                    "description": "An id the list route answered."
+                  },
+                  "expected": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "The `total` answered by the count route. A different number refuses."
+                  },
+                  "folder": {
+                    "type": "string",
+                    "default": "INBOX"
+                  }
                 }
               }
             }
@@ -1540,29 +1774,54 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["data"],
-                  "properties": { "data": { "$ref": "#/components/schemas/PurgeReport" } }
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PurgeReport"
+                    }
+                  }
                 }
               }
             }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
-          "401": { "$ref": "#/components/responses/Unauthorized" },
-          "403": { "$ref": "#/components/responses/Forbidden" },
-          "404": { "$ref": "#/components/responses/NotFound" },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
           "409": {
             "description": "The purge refused and moved nothing.",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["data"],
-                  "properties": { "data": { "$ref": "#/components/schemas/PurgeRefused" } }
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PurgeRefused"
+                    }
+                  }
                 }
               }
             }
           },
-          "500": { "$ref": "#/components/responses/ServerError" }
+          "422": {
+            "$ref": "#/components/responses/AgentHeaderRefused"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
         }
       }
     },
@@ -1574,6 +1833,11 @@
         "operationId": "runAssistantAction",
         "summary": "One transformation over text the caller supplies",
         "description": "Uses the provider the key's owner configured. With the `local` provider the server contacts nobody: it builds the prompt — guard and single-use delimiters included — and hands it back for the caller to run.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AgentName"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -1663,6 +1927,9 @@
           "413": {
             "description": "`content` + `context` exceed the 200 000-character ceiling (`AI_CONTENT_MAX_CHARS`). The body names it: `{ error, limit }`."
           },
+          "422": {
+            "$ref": "#/components/responses/AgentHeaderRefused"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
@@ -1689,6 +1956,11 @@
         "operationId": "updateAccount",
         "summary": "Change a mailbox",
         "description": "Only the fields present in the body are changed. A non-empty password replaces the stored one. Requires the `accounts:update` scope; a key without it gets 403 naming it.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AgentName"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -1779,6 +2051,9 @@
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
+          "422": {
+            "$ref": "#/components/responses/AgentHeaderRefused"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
@@ -1791,6 +2066,11 @@
         "operationId": "deleteAccount",
         "summary": "Remove a mailbox",
         "description": "Deletes the mailbox and everything the database hangs off it. The messages on the IMAP server are untouched. Requires the `accounts:delete` scope; a key without it gets 403 naming it.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AgentName"
+          }
+        ],
         "responses": {
           "200": {
             "$ref": "#/components/responses/Success"
@@ -1803,6 +2083,9 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/AgentHeaderRefused"
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
@@ -1818,6 +2101,11 @@
         "operationId": "testAccount",
         "summary": "Check a mailbox's connectivity",
         "description": "Opens an IMAP and an SMTP connection and reports each. Always 200: read `imap.ok` and `smtp.ok`, this one does not use the `data` envelope. Requires the `accounts:create` scope; a key without it gets 403 naming it.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AgentName"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -1928,6 +2216,9 @@
           "403": {
             "$ref": "#/components/responses/Forbidden"
           },
+          "422": {
+            "$ref": "#/components/responses/AgentHeaderRefused"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
@@ -1942,6 +2233,11 @@
         "operationId": "listSignatures",
         "summary": "List the signatures",
         "description": "Every signature of the calling user, default first. Requires the `signatures:read` scope; a key without it gets 403 naming it.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AgentName"
+          }
+        ],
         "responses": {
           "200": {
             "description": "The signatures.",
@@ -1970,6 +2266,9 @@
           "403": {
             "$ref": "#/components/responses/Forbidden"
           },
+          "422": {
+            "$ref": "#/components/responses/AgentHeaderRefused"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
@@ -1982,6 +2281,11 @@
         "operationId": "createSignature",
         "summary": "Create a signature",
         "description": "`accountId` ties the signature to one mailbox; omit it for a global one. Requires the `signatures:write` scope; a key without it gets 403 naming it.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AgentName"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -2044,6 +2348,9 @@
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
+          "422": {
+            "$ref": "#/components/responses/AgentHeaderRefused"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
@@ -2070,6 +2377,11 @@
         "operationId": "updateSignature",
         "summary": "Change a signature",
         "description": "Only the fields present in the body are changed. Requires the `signatures:write` scope; a key without it gets 403 naming it.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AgentName"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -2126,6 +2438,9 @@
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
+          "422": {
+            "$ref": "#/components/responses/AgentHeaderRefused"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
@@ -2138,6 +2453,11 @@
         "operationId": "deleteSignature",
         "summary": "Delete a signature",
         "description": "Deleting a signature never touches the mail it was used on. Requires the `signatures:write` scope; a key without it gets 403 naming it.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AgentName"
+          }
+        ],
         "responses": {
           "200": {
             "$ref": "#/components/responses/Success"
@@ -2147,6 +2467,9 @@
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/AgentHeaderRefused"
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
@@ -2162,6 +2485,11 @@
         "operationId": "listTemplates",
         "summary": "List the compose templates",
         "description": "Every template of the calling user, by name. Requires the `templates:read` scope; a key without it gets 403 naming it.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AgentName"
+          }
+        ],
         "responses": {
           "200": {
             "description": "The templates.",
@@ -2190,6 +2518,9 @@
           "403": {
             "$ref": "#/components/responses/Forbidden"
           },
+          "422": {
+            "$ref": "#/components/responses/AgentHeaderRefused"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
@@ -2202,6 +2533,11 @@
         "operationId": "createTemplate",
         "summary": "Create a compose template",
         "description": "A template is not mailbox-scoped: it belongs to the user. Requires the `templates:write` scope; a key without it gets 403 naming it.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AgentName"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -2254,6 +2590,9 @@
           "403": {
             "$ref": "#/components/responses/Forbidden"
           },
+          "422": {
+            "$ref": "#/components/responses/AgentHeaderRefused"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
@@ -2280,6 +2619,11 @@
         "operationId": "updateTemplate",
         "summary": "Change a compose template",
         "description": "Only the fields present in the body are changed. Requires the `templates:write` scope; a key without it gets 403 naming it.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AgentName"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -2329,6 +2673,9 @@
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
+          "422": {
+            "$ref": "#/components/responses/AgentHeaderRefused"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
@@ -2341,6 +2688,11 @@
         "operationId": "deleteTemplate",
         "summary": "Delete a compose template",
         "description": "Idempotent: deleting an unknown template still answers 200. Requires the `templates:write` scope; a key without it gets 403 naming it.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AgentName"
+          }
+        ],
         "responses": {
           "200": {
             "$ref": "#/components/responses/Success"
@@ -2350,6 +2702,9 @@
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/AgentHeaderRefused"
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
@@ -2366,6 +2721,9 @@
         "summary": "List the filter rules",
         "description": "`account` narrows the list to one mailbox. Requires the `rules:read` scope; a key without it gets 403 naming it.",
         "parameters": [
+          {
+            "$ref": "#/components/parameters/AgentName"
+          },
           {
             "$ref": "#/components/parameters/AccountQuery"
           }
@@ -2398,6 +2756,9 @@
           "403": {
             "$ref": "#/components/responses/Forbidden"
           },
+          "422": {
+            "$ref": "#/components/responses/AgentHeaderRefused"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
@@ -2410,6 +2771,11 @@
         "operationId": "createRule",
         "summary": "Create a filter rule",
         "description": "The rule targets `accountId`, which the key must be allowed to reach; priority is appended last. Requires the `rules:write` scope; a key without it gets 403 naming it.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AgentName"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -2496,6 +2862,9 @@
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
+          "422": {
+            "$ref": "#/components/responses/AgentHeaderRefused"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
@@ -2522,6 +2891,11 @@
         "operationId": "getRule",
         "summary": "Read one filter rule",
         "description": "The mailbox checked is the one the rule targets, read from the rule itself. Requires the `rules:read` scope; a key without it gets 403 naming it.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AgentName"
+          }
+        ],
         "responses": {
           "200": {
             "description": "The rule.",
@@ -2550,6 +2924,9 @@
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
+          "422": {
+            "$ref": "#/components/responses/AgentHeaderRefused"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
@@ -2562,6 +2939,11 @@
         "operationId": "updateRule",
         "summary": "Change a filter rule",
         "description": "Only the fields present in the body are changed. Requires the `rules:write` scope; a key without it gets 403 naming it.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AgentName"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -2633,6 +3015,9 @@
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
+          "422": {
+            "$ref": "#/components/responses/AgentHeaderRefused"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
@@ -2645,6 +3030,11 @@
         "operationId": "deleteRule",
         "summary": "Delete a filter rule",
         "description": "Deleting a rule never undoes what it already did. Requires the `rules:write` scope; a key without it gets 403 naming it.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AgentName"
+          }
+        ],
         "responses": {
           "200": {
             "description": "Deleted.",
@@ -2678,6 +3068,9 @@
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
+          "422": {
+            "$ref": "#/components/responses/AgentHeaderRefused"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
@@ -2692,6 +3085,11 @@
         "operationId": "getSettings",
         "summary": "Read the user's settings",
         "description": "Defaults are returned for a user who never changed anything. Requires the `settings:read` scope; a key without it gets 403 naming it.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AgentName"
+          }
+        ],
         "responses": {
           "200": {
             "description": "The settings.",
@@ -2717,6 +3115,9 @@
           "403": {
             "$ref": "#/components/responses/Forbidden"
           },
+          "422": {
+            "$ref": "#/components/responses/AgentHeaderRefused"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
@@ -2729,6 +3130,11 @@
         "operationId": "updateSettings",
         "summary": "Change the user's settings",
         "description": "Only the fields present in the body are changed; the row is created on first write. Requires the `settings:write` scope; a key without it gets 403 naming it.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AgentName"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -2764,6 +3170,9 @@
           "403": {
             "$ref": "#/components/responses/Forbidden"
           },
+          "422": {
+            "$ref": "#/components/responses/AgentHeaderRefused"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
@@ -2790,6 +3199,11 @@
         "operationId": "updateContact",
         "summary": "Change a contact",
         "description": "Only the fields present in the body are changed. Requires the `contacts:write` scope; a key without it gets 403 naming it.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AgentName"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -2824,6 +3238,9 @@
           "403": {
             "$ref": "#/components/responses/Forbidden"
           },
+          "422": {
+            "$ref": "#/components/responses/AgentHeaderRefused"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
@@ -2836,6 +3253,11 @@
         "operationId": "deleteContact",
         "summary": "Delete a contact",
         "description": "Deleting a contact does not delete their mail. Requires the `contacts:write` scope; a key without it gets 403 naming it.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AgentName"
+          }
+        ],
         "responses": {
           "200": {
             "$ref": "#/components/responses/Success"
@@ -2845,6 +3267,9 @@
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/AgentHeaderRefused"
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
@@ -2896,6 +3321,19 @@
         "schema": {
           "type": "string"
         }
+      },
+      "AgentName": {
+        "name": "X-Agent-Name",
+        "in": "header",
+        "required": true,
+        "description": "Which agent is calling. Several agents may share one key, and the request journal would otherwise say which key spoke, never which agent. A stable name, 1 to 100 printable ASCII characters, no leading or trailing space; never trimmed, never defaulted. Missing → 422 `agent_header_missing`; wrong format → 422 `agent_header_invalid`, the received value quoted back. The name is kept on the key's journal row and shown in Settings → API keys → Activity. Rule: `/api/docs`, section “Agent identification”.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "pattern": "^[\\x21-\\x7E](?:[\\x20-\\x7E]*[\\x21-\\x7E])?$"
+        },
+        "example": "invoice-bot"
       }
     },
     "responses": {
@@ -3092,6 +3530,16 @@
           "application/json": {
             "schema": {
               "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "AgentHeaderRefused": {
+        "description": "The X-Agent-Name header is missing or malformed. `docs` is the address of the rule on the instance called.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/AgentHeaderError"
             }
           }
         }
@@ -3690,26 +4138,82 @@
       },
       "SubscriptionHistory": {
         "type": "object",
-        "required": ["id", "sender", "header", "value", "total", "folders"],
+        "required": [
+          "id",
+          "sender",
+          "header",
+          "value",
+          "total",
+          "folders"
+        ],
         "properties": {
-          "id": { "type": "string" },
-          "sender": { "$ref": "#/components/schemas/EmailAddress" },
-          "listId": { "type": ["string", "null"] },
-          "header": { "type": "string", "enum": ["list-id", "from"], "description": "What was searched. The purge replays the same criterion." },
-          "value": { "type": "string" },
-          "total": { "type": "integer", "description": "Across every folder of the scope." },
-          "oldest": { "type": ["string", "null"], "description": "Server date (INTERNALDATE), not the sender's Date header." },
-          "newest": { "type": ["string", "null"] },
+          "id": {
+            "type": "string"
+          },
+          "sender": {
+            "$ref": "#/components/schemas/EmailAddress"
+          },
+          "listId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "header": {
+            "type": "string",
+            "enum": [
+              "list-id",
+              "from"
+            ],
+            "description": "What was searched. The purge replays the same criterion."
+          },
+          "value": {
+            "type": "string"
+          },
+          "total": {
+            "type": "integer",
+            "description": "Across every folder of the scope."
+          },
+          "oldest": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Server date (INTERNALDATE), not the sender's Date header."
+          },
+          "newest": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "folders": {
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["folder", "count"],
+              "required": [
+                "folder",
+                "count"
+              ],
               "properties": {
-                "folder": { "type": "string" },
-                "count": { "type": "integer" },
-                "oldest": { "type": ["string", "null"] },
-                "newest": { "type": ["string", "null"] }
+                "folder": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "integer"
+                },
+                "oldest": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "newest": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
               }
             }
           }
@@ -3717,28 +4221,65 @@
       },
       "PurgeReport": {
         "type": "object",
-        "required": ["id", "moved", "trash", "folders"],
+        "required": [
+          "id",
+          "moved",
+          "trash",
+          "folders"
+        ],
         "properties": {
-          "id": { "type": "string" },
-          "moved": { "type": "integer" },
-          "trash": { "type": "string", "description": "The folder everything was moved to." },
+          "id": {
+            "type": "string"
+          },
+          "moved": {
+            "type": "integer"
+          },
+          "trash": {
+            "type": "string",
+            "description": "The folder everything was moved to."
+          },
           "folders": {
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["folder", "moved"],
-              "properties": { "folder": { "type": "string" }, "moved": { "type": "integer" } }
+              "required": [
+                "folder",
+                "moved"
+              ],
+              "properties": {
+                "folder": {
+                  "type": "string"
+                },
+                "moved": {
+                  "type": "integer"
+                }
+              }
             }
           }
         }
       },
       "PurgeRefused": {
         "type": "object",
-        "required": ["id", "refused"],
+        "required": [
+          "id",
+          "refused"
+        ],
         "properties": {
-          "id": { "type": "string" },
-          "refused": { "type": "string", "enum": ["not_found", "count_changed", "no_trash"] },
-          "total": { "type": "integer", "description": "On `count_changed`: what the mailbox holds now, to replay with." }
+          "id": {
+            "type": "string"
+          },
+          "refused": {
+            "type": "string",
+            "enum": [
+              "not_found",
+              "count_changed",
+              "no_trash"
+            ]
+          },
+          "total": {
+            "type": "integer",
+            "description": "On `count_changed`: what the mailbox holds now, to replay with."
+          }
         }
       },
       "AssistantResult": {
@@ -3998,6 +4539,37 @@
               "null"
             ],
             "format": "uuid"
+          }
+        }
+      },
+      "AgentHeaderError": {
+        "type": "object",
+        "required": [
+          "error",
+          "code",
+          "field",
+          "docs"
+        ],
+        "description": "The refusal of a Bearer request that does not name its agent. Actionable on its own: the error names the header, the value received and the accepted format.",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "agent_header_missing",
+              "agent_header_invalid"
+            ]
+          },
+          "field": {
+            "type": "string",
+            "const": "X-Agent-Name"
+          },
+          "docs": {
+            "type": "string",
+            "format": "uri",
+            "description": "The “Agent identification” section of /api/docs, on the origin that was called."
           }
         }
       }

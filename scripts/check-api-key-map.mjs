@@ -34,6 +34,7 @@ import crypto from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import pg from 'pg'
 import { WORLD_VIEWBOX_WIDTH, WORLD_VIEWBOX_HEIGHT, lonToX, latToY, isPlottable } from '../lib/worldMap.ts'
+import { AGENT_HEADER } from '../lib/apiDocs.ts'
 
 for (const file of ['../.env', '../.env.local']) {
   const path = new URL(file, import.meta.url)
@@ -79,6 +80,7 @@ const IP_PRIVATE = '10.11.12.13'
 const call = async (path, { method = 'GET', key, cookie, ip, body } = {}) => {
   const headers = {}
   if (key) headers.authorization = `Bearer ${key}`
+  if (key) headers[AGENT_HEADER] = 'check-api-key-map'
   if (cookie) headers.cookie = cookie
   if (ip) headers['x-forwarded-for'] = ip
   if (body) headers['content-type'] = 'application/json'

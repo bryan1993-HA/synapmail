@@ -249,10 +249,10 @@ All endpoints require authentication. Responses follow `{ data?, error? }` shape
 
 Two ways in:
 - **Session cookie** — the normal browser login, used by the app itself.
-- **API key (Bearer token)** — for scripts and external agents. Create one in Settings → API Keys (the raw key is shown once, at creation) and send it as `Authorization: Bearer syn_...`. Keys are scoped to the endpoints marked **Bearer ✓** below (accounts, folders, messages, contacts) — everything else stays session-only for now.
+- **API key (Bearer token)** — for scripts and external agents. Create one in Settings → API Keys (the raw key is shown once, at creation) and send it as `Authorization: Bearer syn_...`, together with `X-Agent-Name`: the name of the agent making the call, required on every key request (1–100 printable ASCII characters; without it the answer is `422` with a link to the rule). Several agents may share one key — the header is what the key's activity log shows. Keys are scoped to the endpoints marked **Bearer ✓** below (accounts, folders, messages, contacts) — everything else stays session-only for now.
 
 ```bash
-curl -H "Authorization: Bearer syn_..." https://your-instance/api/accounts
+curl -H "Authorization: Bearer syn_..." -H "X-Agent-Name: invoice-bot" https://your-instance/api/accounts
 ```
 
 ### Reading the API from the outside

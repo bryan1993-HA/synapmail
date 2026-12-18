@@ -30,6 +30,7 @@
 import crypto from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import pg from 'pg'
+import { AGENT_HEADER } from '../lib/apiDocs.ts'
 
 for (const file of ['../.env', '../.env.local']) {
   const path = new URL(file, import.meta.url)
@@ -98,7 +99,7 @@ try {
 
   const url = `${BASE}/api/messages/search?${Q_PARAM}=${encodeURIComponent(QUERY)}&account=${guardedId}&${SCOPE_P}=${SCOPE_ACC}&${STREAM_P}=1`
   const ctrl = new AbortController()
-  const res = await fetch(url, { headers: { authorization: `Bearer ${raw}` }, signal: ctrl.signal })
+  const res = await fetch(url, { headers: { authorization: `Bearer ${raw}`, [AGENT_HEADER]: 'check-search-stream-guard' }, signal: ctrl.signal })
   if (res.status !== 200) harness(`GET search stream -> ${res.status}: ${(await res.text()).slice(0, 200)}`)
 
   const chunks = []

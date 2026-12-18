@@ -7,6 +7,11 @@ import { getAccessibleAccount, type AccountPermission } from '@/lib/accountAcces
 import { accountIdFromRequest, keyReachesAccount } from '@/lib/apiKeyAccounts'
 import { clientIp, noteAccount, noteDenial, openLog } from '@/lib/apiLog'
 import { ipAllowed, type IpRule } from '@/lib/apiKeyIpRules'
+import { appOrigin } from '@/lib/appOrigin'
+import {
+  AGENT_HEADER, AGENT_HEADER_MISSING, AGENT_NAME_EXAMPLE, AGENT_NAME_MAX_LEN, type AgentHeaderProblem,
+  agentDocsUrl, agentHeaderProblem,
+} from '@/lib/apiDocs'
 
 export interface AuthContext {
   id: string
@@ -27,6 +32,7 @@ type Denial =
   | { reason: 'account'; accountId: string }
   | { reason: 'share'; accountId: string; permission: AccountPermission | null }
   | { reason: 'ip'; ip: string }
+  | { reason: 'agent'; code: AgentHeaderProblem; value: string | null }
 type Resolution = { ctx: AuthContext } | { denied: Denial }
 
 /**
@@ -60,9 +66,16 @@ async function resolve(req: Request): Promise<Resolution> {
   const apiKeyId = rows[0].id
   query('UPDATE api_keys SET last_used_at = NOW() WHERE id = $1', [apiKeyId]).catch(() => { /* best-effort */ })
 
+  // WHICH AGENT speaks through this key. Validated BEFORE the row opens, so the row
+  // carries the name only when it is usable; refused AFTER, so the refusal is
+  // journaled against the key, before IP, scope and mailbox are even looked at.
+  const agentName = req.headers.get(AGENT_HEADER)
+  const agentProblem = agentHeaderProblem(agentName)
+
   // La ligne du journal s'OUVRE ici et se complète au retour de la requête : le
   // statut, la durée et le motif du refus n'existent pas encore. Voir lib/apiLog.ts.
-  openLog(req, apiKeyId)
+  openLog(req, apiKeyId, agentProblem ? null : agentName)
+  if (agentProblem) return { denied: { reason: 'agent', code: agentProblem, value: agentName } }
   const path = new URL(req.url).pathname
 
   // La TROISIÈME moitié de la barrière, au même endroit que les deux autres : d'où la
@@ -126,7 +139,7 @@ async function resolveAndNote(req: Request): Promise<Resolution> {
   const result = await resolve(req)
   if ('denied' in result) {
     const d = result.denied
-    noteDenial(req, d.reason, d.reason === 'scope' ? d.scope : d.reason === 'account' || d.reason === 'share' ? d.accountId : d.reason === 'ip' ? d.ip : null)
+    noteDenial(req, d.reason, d.reason === 'scope' ? d.scope : d.reason === 'account' || d.reason === 'share' ? d.accountId : d.reason === 'ip' ? d.ip : d.reason === 'agent' ? d.value : null)
   }
   return result
 }
@@ -165,6 +178,23 @@ export async function authorize(req: Request): Promise<{ ctx: AuthContext } | { 
   if ('ctx' in result) return result
   if (result.denied.reason === 'unauthenticated') {
     return { denied: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) }
+  }
+  if (result.denied.reason === 'agent') {
+    const { code, value } = result.denied
+    const format = `1 to ${AGENT_NAME_MAX_LEN} printable ASCII characters, no leading or trailing space`
+    return {
+      denied: NextResponse.json(
+        {
+          error: code === AGENT_HEADER_MISSING
+            ? `Missing ${AGENT_HEADER} header: every request made with an API key must name the agent making it (${format}), e.g. \`${AGENT_HEADER}: ${AGENT_NAME_EXAMPLE}\``
+            : `Invalid ${AGENT_HEADER} header ${JSON.stringify(value)}: expected ${format}, e.g. \`${AGENT_HEADER}: ${AGENT_NAME_EXAMPLE}\``,
+          code,
+          field: AGENT_HEADER,
+          docs: agentDocsUrl(appOrigin(req)),
+        },
+        { status: 422 }
+      ),
+    }
   }
   if (result.denied.reason === 'ip') {
     const ip = result.denied.ip
