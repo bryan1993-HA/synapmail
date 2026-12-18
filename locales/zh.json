@@ -556,7 +556,10 @@
     "apiKeys": {
       "docsTitle": "API 文档",
       "docsDescription": "本实例提供的参考文档：每个接口、参数及访问方式，无需密钥即可阅读。",
-      "docsLink": "打开参考文档"
+      "docsLink": "打开参考文档",
+      "denialAgentMissing": "缺少 {header} 请求头：该调用未注明其代理名称",
+      "denialAgentInvalid": "{header} 请求头无效：{value}",
+      "agentHeaderHint": "使用此密钥的每次调用都必须携带注明代理名称的 {header} 请求头（例如 {example}），否则将被拒绝。"
     }
   },
   "admin": {
