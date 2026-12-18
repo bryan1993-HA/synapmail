@@ -31,6 +31,7 @@ import './alias-resolver.mjs'
 import crypto from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import pg from 'pg'
+import { AGENT_HEADER } from '../lib/apiDocs.ts'
 const { AI_CONTENT_MAX_CHARS } = await import('../lib/ai.ts')
 
 for (const file of ['../.env', '../.env.local']) {
@@ -79,7 +80,7 @@ try {
   const call = async body => {
     const res = await fetch(`${BASE}/api/ai/action`, {
       method: 'POST',
-      headers: { authorization: `Bearer ${raw}`, 'content-type': 'application/json' },
+      headers: { authorization: `Bearer ${raw}`, [AGENT_HEADER]: 'check-ai-content-limit', 'content-type': 'application/json' },
       body: JSON.stringify({ action: 'summarize', ...body }),
     })
     const text = await res.text()

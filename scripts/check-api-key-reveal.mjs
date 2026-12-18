@@ -41,6 +41,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import pg from 'pg'
 import bcrypt from 'bcryptjs'
 import { API_KEY_REVEAL_MAX_ATTEMPTS, API_KEY_REVEAL_METHOD, API_KEY_REVEAL_WINDOW_MS } from '../types/account.ts'
+import { AGENT_HEADER } from '../lib/apiDocs.ts'
 
 for (const file of ['../.env', '../.env.local']) {
   const path = new URL(file, import.meta.url)
@@ -76,6 +77,7 @@ const check = (label, ok, detail = '') => {
 const call = async (path, { method = 'GET', key, cookie, body } = {}) => {
   const headers = {}
   if (key) headers.authorization = `Bearer ${key}`
+  if (key) headers[AGENT_HEADER] = 'check-api-key-reveal'
   if (cookie) headers.cookie = cookie
   if (body) headers['content-type'] = 'application/json'
   const res = await fetch(`${BASE}${path}`, { method, headers, body: body && JSON.stringify(body), redirect: 'manual' })

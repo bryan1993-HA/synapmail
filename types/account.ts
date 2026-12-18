@@ -153,4 +153,6 @@ export interface ApiKeyRequestLog {
    */
   denialReason: DenialReason | null
   denialDetail: string | null
+  /** The agent that spoke through the key (`X-Agent-Name`), null when refused or unknown. */
+  agentName: string | null
 }

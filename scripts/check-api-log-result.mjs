@@ -35,6 +35,7 @@ import crypto from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import pg from 'pg'
 import { ALL_SCOPES, ROUTE_SCOPES } from '../lib/apiScopes.ts'
+import { AGENT_HEADER } from '../lib/apiDocs.ts'
 
 for (const file of ['../.env', '../.env.local']) {
   const path = new URL(file, import.meta.url)
@@ -70,6 +71,7 @@ const check = (label, ok, detail = '') => {
 const call = async (path, { method = 'GET', key, cookie, body } = {}) => {
   const headers = {}
   if (key) headers.authorization = `Bearer ${key}`
+  if (key) headers[AGENT_HEADER] = 'check-api-log-result'
   if (cookie) headers.cookie = cookie
   if (body) headers['content-type'] = 'application/json'
   const res = await fetch(`${BASE}${path}`, { method, headers, body: body && JSON.stringify(body), redirect: 'manual' })

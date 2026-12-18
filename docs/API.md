@@ -25,6 +25,21 @@ Two ways in, both handled transparently by route handlers that call `authenticat
 
 Only routes explicitly marked **🔑 Bearer** accept an API key — everything else requires the session cookie (some additionally require the `admin` role, marked **👑 Admin**). `middleware.ts` runs at the Edge and only checks that *some* credential (cookie or `Authorization` header) is present; the actual key lookup and hashing happens server-side in each route via `authenticate()`. A key stops working immediately on revoke (`DELETE /api/api-keys/[id]`, soft — sets `revoked_at`).
 
+### Agent identification
+
+Several agents may share one key, and the request journal would then say which key called, never which agent. So **every request that carries a Bearer key must also carry `X-Agent-Name`**, a stable name for the agent making the call. A browser session never sends it.
+
+- Format: 1 to 100 printable ASCII characters (`0x20`–`0x7E`), no leading or trailing space — `invoice-bot`, `Claude (billing)`, `crm-sync/2`. Never trimmed, never defaulted.
+- Missing or empty → `422 { error, code: 'agent_header_missing', field: 'X-Agent-Name', docs }`.
+- Wrong format → `422 { error, code: 'agent_header_invalid', field: 'X-Agent-Name', docs }`, the received value quoted in `error`.
+- `docs` is the address of this section on the instance you called.
+- The check runs right after the key is recognised, before IP, scope and mailbox checks, so the refusal is journaled against the key (`denial_reason: 'agent'`).
+- The name is kept on every journal row (`agentName` in `GET /api/api-keys/[id]/logs`) and shown in **Settings → API keys → Activity**.
+
+```bash
+curl -H "Authorization: Bearer syn_..." -H "X-Agent-Name: invoice-bot" https://your-instance/api/accounts
+```
+
 ### Scopes
 
 A key carries **scopes** — what its owner ticked in **Settings → Clés API**, at creation or afterwards. Every 🔑 route names the scope it requires, written `🔑 Bearer (scope)` in its heading. The check happens where the key is recognised (`lib/apiAuth.ts`), against the single table in `lib/apiScopes.ts`, so a route missing from that table accepts no key at all.
