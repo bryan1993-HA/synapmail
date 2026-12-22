@@ -6,6 +6,31 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ---
 
 ## [Unreleased]
+### Added
+- **Un installeur, deux modes : Docker ou directement sur le serveur** (`scripts/install.sh`). Il n'existait aucun
+  installeur : le README décrivait des commandes à taper, et l'option « Manual (Node.js) » s'arrêtait à `npm start`
+  + « utilisez PM2 ». Un seul script bash (`set -euo pipefail`, shellcheck 0), qui sert à l'installation ET aux mises à
+  jour (relancé = idempotent). Sans `--mode`, il pose la question ; `--mode=docker` fait `docker compose up -d --build`
+  puis borne le nettoyage (`docker image prune -a -f`, `docker builder prune -f` avec `--reserved-space` /
+  `--keep-storage` / `--filter until=168h` selon la version de Docker — jamais les volumes ni les conteneurs ;
+  28 Go d'anciennes images avaient été récupérés à la main). `--mode=server` vérifie Node ≥ 20 (refus qui dit quoi
+  installer, pas d'installation par le script), `npm ci` + `npm run build`, assemble la sortie `standalone` en LISANT
+  le stage `runner` du `Dockerfile` (une copie par `COPY --from`, même `--max-old-space-size`) dans une release
+  horodatée `<prefix>/releases/<date>-<sha>`, bascule le lien `current` de façon atomique (`ln -sfn` + `mv -T`),
+  garde les 3 dernières releases, crée l'utilisateur système `synapmail` sans shell, génère l'unité systemd
+  `<name>.service` (`EnvironmentFile=` vers le `.env` en `600` root, `PORT` depuis `--port`, `HOSTNAME=localhost` +
+  `NODE_OPTIONS=--dns-result-order=ipv4first` — avec `HOSTNAME=127.0.0.1`, Next 14.2 rend la redirection vers
+  `/login` absolue et fausse, et `localhost` seul lie `::1` —,
+  `Restart=always`, `NoNewPrivileges`, `ProtectSystem=strict` + `ReadWritePaths` minimal, `PrivateTmp`), redémarre
+  et attend `GET /login` = 200 (sinon `journalctl -u <name> -n 50` affiché et sortie non nulle). `--rollback`
+  repointe `current` sur la release précédente ; `--name`/`--port`/`--prefix`/`--env-file` font cohabiter prod et
+  staging ; `--dry-run` imprime chaque action sans rien exécuter ; une option inconnue ou un `.env` qui fixe `PORT`
+  ou `HOSTNAME` sont refusés avec la consigne. Aucun secret affiché, le `.env` n'est jamais copié dans une release.
+  README mis à jour (section « Installer script » en tête d'Installation, l'option D renvoie au mode `server`). Banc : `scripts/check-installer.mjs` (pur, `--dry-run` dans chaque mode, compare au
+  Dockerfile ; 59 contrôles) + `shellcheck`, branchés dans `verify.sh`.
+  Plafond mémoire dans les deux modes : `postgres` reçoit aussi `deploy.resources.limits.memory: 1g` dans
+  `docker-compose.yml`, et l'unité systemd porte `MemoryMax=` LU depuis la limite du service `synapmail` du même
+  fichier (`1g` → `1G`, refus clair si elle manque) — une application qui s'emballe ne sature plus l'hôte.
 ### Fixed
 - **L'aperçu du favicon choisi par l'administrateur ne passe plus par une URL dérivée du fichier**
   (`components/admin/BrandingSection.tsx`) : l'analyse CodeQL signalait en « haute » le fichier choisi → `URL.createObjectURL()`
