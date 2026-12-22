@@ -163,6 +163,9 @@ require_env_file() {
   if [ ! -f "$ENV_FILE" ]; then
     [ "$DRY_RUN" -eq 1 ] || die "$ENV_FILE is missing: cp $REPO_ROOT/.env.example $ENV_FILE, fill it in (DATABASE_URL points at your PostgreSQL), then re-run"
     printf '[dry-run] note: %s does not exist here; the real run stops until it does\n' "$ENV_FILE"
+  elif grep -Eq '^(PORT|HOSTNAME)=' "$ENV_FILE"; then
+    # systemd lets EnvironmentFile= override Environment=, so these lines would silently replace --port / 127.0.0.1.
+    die "$ENV_FILE defines PORT and/or HOSTNAME: remove those lines (the service sets PORT from --port and binds 127.0.0.1), then re-run"
   fi
   step "lock down the environment file (never copied into a release)"
   run chown root:root "$ENV_FILE"

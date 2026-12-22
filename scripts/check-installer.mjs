@@ -145,6 +145,12 @@ try {
     mkdirSync(empty)
     const nothing = run(['--rollback', '--dry-run', `--prefix=${empty}`])
     check('rollback: refuses on an empty prefix', nothing.code !== 0 && /no previous release|no release/i.test(nothing.err), nothing.all)
+
+    // systemd's EnvironmentFile= overrides Environment= for the same name: PORT/HOSTNAME in the .env must be refused.
+    const clash = join(tmp, 'clash.env')
+    writeFileSync(clash, `DATABASE_URL=postgresql://u:${SECRET}@127.0.0.1:5432/db\nPORT=3000\n`)
+    const clashed = run(['--mode=server', '--dry-run', `--prefix=${prefix}`, `--env-file=${clash}`])
+    check('server: refuses an env file that sets PORT or HOSTNAME', clashed.code !== 0 && /PORT.*--port/.test(clashed.err), clashed.all)
   }
 
   // ── refusals ─────────────────────────────────────────────────────────────────
