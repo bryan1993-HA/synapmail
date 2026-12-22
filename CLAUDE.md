@@ -214,6 +214,12 @@ npm run dev
 docker compose -f /mnt/stockage/docker/synapmail/docker-compose.yml up -d --build
 docker compose -f /mnt/stockage/docker/synapmail/docker-compose.yml logs -f synapmail
 docker compose -f /mnt/stockage/docker/synapmail/docker-compose.yml down
+
+# Installer (install + update, idempotent) — scripts/install.sh, bench scripts/check-installer.mjs
+scripts/install.sh --mode=docker                                        # compose up --build + bounded prunes (never volumes)
+sudo scripts/install.sh --mode=server --name=synapmail-staging --port=3501   # release under /opt/<name>/releases, systemd unit <name>.service
+sudo scripts/install.sh --rollback --name=synapmail-staging --port=3501      # repoint `current` to the previous release
+scripts/install.sh --mode=server --dry-run                              # prints the plan, runs nothing (works on a Mac)
 ```
 
 Docker Compose: `/mnt/stockage/docker/synapmail/docker-compose.yml`

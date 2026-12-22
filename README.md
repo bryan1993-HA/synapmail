@@ -117,7 +117,36 @@
 
 ## Installation
 
-Four supported methods — choose the one that fits your setup.
+The installer script covers the two production setups (Docker, or directly on the server under systemd) and is also the update path. The four manual options below remain for other setups.
+
+---
+
+### Installer script _(install **and** update, two modes)_
+
+> **Requires**: `bash`, `git`, and either Docker + Docker Compose (`docker` mode) or Node.js 20+ plus an existing PostgreSQL instance (`server` mode). No `--mode` → the script asks.
+
+```bash
+git clone https://github.com/bryan1993-HA/synapmail.git
+cd synapmail
+cp .env.example .env   # fill in your values
+
+# Docker: `docker compose up -d --build`, then bounded image/builder prunes (volumes untouched)
+scripts/install.sh --mode=docker   # needs a user allowed to run docker
+
+# Server: npm ci + build, timestamped release under /opt/<name>/releases, atomic `current` switch,
+# dedicated `synapmail` system user, hardened systemd unit, waits for GET /login = 200
+sudo scripts/install.sh --mode=server --name=synapmail --port=3000
+```
+
+**Update**: re-run the same command after `git pull` — the script is idempotent. In `server` mode each run adds a release and keeps the 3 newest.
+
+**Rollback** (`server` mode): repoints `current` to the previous release and restarts the unit.
+
+```bash
+sudo scripts/install.sh --rollback --name=synapmail --port=3000
+```
+
+Options: `--mode=docker|server`, `--name=NAME` (unit + install name, lets prod and staging coexist), `--port=PORT` (bound to `127.0.0.1`), `--prefix=DIR` (default `/opt/NAME`), `--env-file=FILE` (default `PREFIX/.env`, chmod 600, never copied into a release — do not set `PORT`/`HOSTNAME` in it, the unit does), `--rollback`, `--dry-run` (prints every action, runs nothing), `--help`. The `.env` is read as-is: `DATABASE_URL` must point at your PostgreSQL (`apt-get install postgresql` or the Compose container with its port published on `127.0.0.1`). Put a reverse proxy (nginx) in front of `127.0.0.1:<port>`.
 
 ---
 
@@ -194,7 +223,7 @@ npm start
 ```
 
 The app will be available at `http://localhost:3000`.  
-Use a process manager like [PM2](https://pm2.keymetrics.io/) to keep it running.
+To keep it running under systemd with atomic updates and rollback, use the installer script in `server` mode instead (see [Installer script](#installer-script-install-and-update-two-modes)).
 
 ---
 
