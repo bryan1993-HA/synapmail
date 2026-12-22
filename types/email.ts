@@ -20,6 +20,14 @@ export interface Message {
   /** Flag colour (a key of lib/flags.ts), `null` when the message carries no flag. */
   flag?: string | null
   hasAttachments: boolean
+  /**
+   * `In-Reply-To`, one `<id>`; `null` when the header is absent. Carried by the read, list
+   * and thread paths (lib/replyHeaders.ts shape); ABSENT on a search hit served by the
+   * search index, which does not hold the header.
+   */
+  inReplyTo?: string | null
+  /** `References`, `<id>` tokens one space apart in header order; `null`/absent as `inReplyTo`. */
+  references?: string | null
   threadId?: string
   folder: string
   accountId: string

@@ -387,6 +387,8 @@ interface Message {
   subject: string; date: string; preview: string
   isRead: boolean; isStarred: boolean; isFlagged: boolean
   hasAttachments: boolean; threadId?: string
+  inReplyTo?: string | null   // `In-Reply-To`, one `<id>`; `null` when the header is absent
+  references?: string | null  // `References`, `<id>` tokens one space apart, header order; `null` when absent
   folder: string; accountId: string
   bodyHtml?: string; bodyPlain?: string
   attachments?: { id: string; filename: string; contentType: string; size: number }[]
@@ -397,8 +399,10 @@ interface Message {
 }
 ```
 
+**`inReplyTo` / `references`** — the threading headers (RFC 5322 §3.6.4), in the exact shape `POST /api/messages/send` accepts, so a reply copies them without transforming anything (see [Replying in a thread](#replying-in-a-thread)). The list reads them in the same IMAP `FETCH` as the rest of the row (no extra round trip); both are `null`, never `''`, when the message carries no such header. A token without angle brackets is not an identifier and is dropped — nothing is ever invented.
+
 ### `GET /api/messages/[id]?account=&folder=` 🔑 Bearer (`messages:read`)
-Full message (headers + body + attachments metadata), by IMAP UID. `account` is required (`400` if missing). `404` if the account isn't owned, or the message doesn't exist in that folder.
+Full message (headers + body + attachments metadata), by IMAP UID. `account` is required (`400` if missing). `404` if the account isn't owned, or the message doesn't exist in that folder. Carries `inReplyTo` / `references`, read from the parsed message.
 
 **Response** ⚠ non-standard envelope — the `Message` object directly (spread with `accountId`), not `{ data }`.
 
@@ -459,7 +463,7 @@ Server-side IMAP `SEARCH` over `from`, `to`, `cc` and `subject` — **not** the 
 
 **`stream=1`** (scopes `all` and `accounts`) — an **opt-in of the caller, Bearer keys included**: never sent, the answer stays the one JSON object below, whatever the scope. Sent, the response becomes `application/x-ndjson` (read the `Content-Type` before calling `json()` on the body): one JSON object per folder covered, as it completes, plus a final `{ unreachable: string[] }` line if a mailbox could not be opened. Each line carries `messages`, `total`, `folder`, `searched`/`folders` (and, under `accounts`, `accountId`, `accountEmail`, `accounts`). Use it for a progressive UI; the caller aggregates and de-duplicates by `accountId`+`folder`+`uid`. Under `accounts`, each line carries the `aiSafety` wrapper **of its own mailbox** — a chunk from a mailbox with the guard off never inherits it from a guarded mailbox swept earlier; the aggregated (non-stream) response carries it as soon as any swept mailbox has the guard on.
 
-**Response** ⚠ non-standard envelope — `{ messages: Message[], total, fields }` (`accountId` added to each message), or `{ messages: [], total: 0, fields, error }` on IMAP failure (HTTP 500).
+**Response** ⚠ non-standard envelope — `{ messages: Message[], total, fields }` (`accountId` added to each message), or `{ messages: [], total: 0, fields, error }` on IMAP failure (HTTP 500). A hit served by the local search index (see `index` below) carries **no** `inReplyTo` / `references` key at all — the index does not hold those headers, and an absent key is not a `null`; read the message (`GET /api/messages/[id]`) to get them.
 
 Under `scope=accounts` **without** `stream=1` the scope is honoured all the same — the same multi-mailbox sweep runs and the result is aggregated into that one JSON — and the response additionally reports its **coverage**, because "0 results" is meaningless without it:
 
@@ -479,9 +483,29 @@ Under `scope=accounts` **without** `stream=1` the scope is honoured all the same
 ⚠ **This call is slow, and a machine caller MUST read `complete`.** Measured on staging (2026-09-22, 8 mailboxes, 185 folders): **46,4 s** for one HTTP request, ending on `complete: false` with `stoppedBecause: ["budget"]` — folders were left unseen. The same address searched in the single mailbox that holds it answers in 4,0 s. So: `complete: false` means **"not found *yet*, in the part I covered"**, never "does not exist" — treating it as "nothing found" is the exact mistake this coverage block exists to prevent. Narrow the scope (name the mailbox) or use `stream=1`, which stays the fast path: it yields each folder as it completes instead of making the caller wait for the whole sweep.
 
 ### `GET /api/messages/thread?subject=&folder=&account=` 🔑 Bearer (`messages:read`)
-Groups messages by normalized subject (strips `Re:`/`Fwd:`/`Rép:`/`TR:`/`AW:`/`SV:`/`VS:` prefixes recursively, case-insensitively), sorted oldest→newest. Used to render a conversation thread. Requires `subject`, ≥2 chars after normalization.
+Groups messages by normalized subject (strips `Re:`/`Fwd:`/`Rép:`/`TR:`/`AW:`/`SV:`/`VS:` prefixes recursively, case-insensitively), sorted oldest→newest. Used to render a conversation thread. Requires `subject`, ≥2 chars after normalization. Every message of the thread carries `inReplyTo` / `references`.
 
 **Response** ⚠ non-standard envelope — `{ messages: Message[] }`.
+
+### Replying in a thread
+A recipient's client (Outlook, Gmail, Apple Mail…) files a reply under the original by its `In-Reply-To` and `References` headers, never by its subject. A reply that lands in the thread is built from the message it answers, read with `GET /api/messages/[id]` (or taken from a list or thread page, which carry the same two fields):
+
+- `inReplyTo` = the source's `messageId`;
+- `references` = the source's `references`, then a single space, then the source's `messageId` (the source's chain in its order, each identifier once; a source whose `references` is `null` yields its `messageId` alone).
+
+Both values are copied as they are — `<id>` tokens one space apart — into the body of `POST /api/messages/send`. The server writes them as the `In-Reply-To` / `References` headers **exactly as received**: it never completes, reorders or repairs the chain (a `references` that does not name `inReplyTo` goes out as given), so building it is the caller's job. A source without a `messageId` has nothing to thread on: send neither field, and never a `uid` (an IMAP number is not a Message-ID).
+
+```json
+// GET /api/messages/167869?account=…&folder=INBOX  →  (abridged)
+{ "uid": "167869", "messageId": "<claim-2@relay.example>", "subject": "Re: Colis 12345",
+  "inReplyTo": "<claim-1@relay.example>", "references": "<claim-1@relay.example>" }
+
+// POST /api/messages/send
+{ "accountId": "…", "to": "litiges@relay.example", "subject": "Re: Colis 12345",
+  "text": "Bonjour, …",
+  "inReplyTo": "<claim-2@relay.example>",
+  "references": "<claim-1@relay.example> <claim-2@relay.example>" }
+```
 
 ### `POST /api/messages/send` 🔑 Bearer (`messages:send`)
 Send (or reply/forward) immediately.
@@ -492,7 +516,7 @@ Send (or reply/forward) immediately.
   accountId: string; to: string | string[]; subject: string
   cc?: string | string[]; bcc?: string | string[]
   html?: string; text?: string
-  inReplyTo?: string; references?: string
+  inReplyTo?: string; references?: string  // see "Replying in a thread" above — sent as given, never repaired
   requestReadReceipt?: boolean  // injects a 1×1 tracking pixel into `html` + Disposition-Notification-To
   attachments?: { filename: string; content: string; contentType?: string }[]  // `content` is base64
 }

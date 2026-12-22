@@ -174,6 +174,7 @@ lib/
     crypto.ts                   # openpgp.js wrapper — dynamic `import('openpgp')` inside each fn (no top-level import, no server-side import)
     keystore.ts                 # Browser IndexedDB — the private key is generated here and never leaves it
     index.ts                    # Barrel export
+  replyHeaders.ts               # In-Reply-To / References in ONE shape (normalize*) + replyThreading() for a reply
   routing.ts                    # next-intl routing config
   rules.ts                      # Rules engine: evaluate conditions + apply actions
   scheduler.ts                  # Scheduled email worker + snooze wake sweep (60s intervals)
