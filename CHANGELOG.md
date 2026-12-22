@@ -18,7 +18,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   le stage `runner` du `Dockerfile` (une copie par `COPY --from`, même `--max-old-space-size`) dans une release
   horodatée `<prefix>/releases/<date>-<sha>`, bascule le lien `current` de façon atomique (`ln -sfn` + `mv -T`),
   garde les 3 dernières releases, crée l'utilisateur système `synapmail` sans shell, génère l'unité systemd
-  `<name>.service` (`EnvironmentFile=` vers le `.env` en `600` root, `PORT` depuis `--port`, `HOSTNAME=127.0.0.1`,
+  `<name>.service` (`EnvironmentFile=` vers le `.env` en `600` root, `PORT` depuis `--port`, `HOSTNAME=localhost` +
+  `NODE_OPTIONS=--dns-result-order=ipv4first` — avec `HOSTNAME=127.0.0.1`, Next 14.2 rend la redirection vers
+  `/login` absolue et fausse, et `localhost` seul lie `::1` —,
   `Restart=always`, `NoNewPrivileges`, `ProtectSystem=strict` + `ReadWritePaths` minimal, `PrivateTmp`), redémarre
   et attend `GET /login` = 200 (sinon `journalctl -u <name> -n 50` affiché et sortie non nulle). `--rollback`
   repointe `current` sur la release précédente ; `--name`/`--port`/`--prefix`/`--env-file` font cohabiter prod et

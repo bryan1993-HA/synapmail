@@ -146,7 +146,7 @@ sudo scripts/install.sh --mode=server --name=synapmail --port=3000
 sudo scripts/install.sh --rollback --name=synapmail --port=3000
 ```
 
-Options: `--mode=docker|server`, `--name=NAME` (unit + install name, lets prod and staging coexist), `--port=PORT` (bound to `127.0.0.1`), `--prefix=DIR` (default `/opt/NAME`), `--env-file=FILE` (default `PREFIX/.env`, chmod 600, never copied into a release — do not set `PORT`/`HOSTNAME` in it, the unit does), `--rollback`, `--dry-run` (prints every action, runs nothing), `--help`. The `.env` is read as-is: `DATABASE_URL` must point at your PostgreSQL (`apt-get install postgresql` or the Compose container with its port published on `127.0.0.1`). Put a reverse proxy (nginx) in front of `127.0.0.1:<port>`.
+Options: `--mode=docker|server`, `--name=NAME` (unit + install name, lets prod and staging coexist), `--port=PORT` (the unit sets `HOSTNAME=localhost` + `NODE_OPTIONS=--dns-result-order=ipv4first`, so Node binds `127.0.0.1` and Next keeps the login redirect relative), `--prefix=DIR` (default `/opt/NAME`), `--env-file=FILE` (default `PREFIX/.env`, chmod 600, never copied into a release — do not set `PORT`/`HOSTNAME` in it, the unit does), `--rollback`, `--dry-run` (prints every action, runs nothing), `--help`. The `.env` is read as-is: `DATABASE_URL` must point at your PostgreSQL (`apt-get install postgresql` or the Compose container with its port published on `127.0.0.1`). Put a reverse proxy (nginx) in front of `127.0.0.1:<port>`.
 
 ---
 

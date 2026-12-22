@@ -164,8 +164,8 @@ require_env_file() {
     [ "$DRY_RUN" -eq 1 ] || die "$ENV_FILE is missing: cp $REPO_ROOT/.env.example $ENV_FILE, fill it in (DATABASE_URL points at your PostgreSQL), then re-run"
     printf '[dry-run] note: %s does not exist here; the real run stops until it does\n' "$ENV_FILE"
   elif grep -Eq '^(PORT|HOSTNAME)=' "$ENV_FILE"; then
-    # systemd lets EnvironmentFile= override Environment=, so these lines would silently replace --port / 127.0.0.1.
-    die "$ENV_FILE defines PORT and/or HOSTNAME: remove those lines (the service sets PORT from --port and binds 127.0.0.1), then re-run"
+    # systemd lets EnvironmentFile= override Environment=, so these lines would silently replace --port / localhost.
+    die "$ENV_FILE defines PORT and/or HOSTNAME: remove those lines (the service sets PORT from --port and HOSTNAME=localhost, bound to 127.0.0.1), then re-run"
   fi
   step "lock down the environment file (never copied into a release)"
   run chown root:root "$ENV_FILE"
@@ -270,7 +270,11 @@ WorkingDirectory=$CURRENT
 EnvironmentFile=$ENV_FILE
 Environment=NODE_ENV=production
 Environment=PORT=$PORT
-Environment=HOSTNAME=127.0.0.1
+# Next 14.2 builds the middleware req.url from HOSTNAME: with 127.0.0.1 the unauthenticated redirect becomes an
+# absolute, wrong Location (https://localhost:$PORT/login); only HOSTNAME=localhost keeps it relative. Node then
+# resolves localhost to ::1 first, so ipv4first makes it bind 127.0.0.1 where the reverse proxy expects it.
+Environment=HOSTNAME=localhost
+Environment=NODE_OPTIONS=--dns-result-order=ipv4first
 ExecStart=$node_bin --max-old-space-size=$heap server.js
 Restart=always
 RestartSec=3

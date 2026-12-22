@@ -114,7 +114,8 @@ try {
       'User=synapmail': /^User=synapmail$/m,
       [`EnvironmentFile=${envFile}`]: new RegExp(`^EnvironmentFile=${envFile.replace(/[.]/g, '\\.')}$`, 'm'),
       'Environment=PORT=3501': /^Environment=PORT=3501$/m,
-      'Environment=HOSTNAME=127.0.0.1': /^Environment=HOSTNAME=127\.0\.0\.1$/m,
+      'Environment=HOSTNAME=localhost': /^Environment=HOSTNAME=localhost$/m,
+      'Environment=NODE_OPTIONS=--dns-result-order=ipv4first': /^Environment=NODE_OPTIONS=--dns-result-order=ipv4first$/m,
       [`ExecStart=... --max-old-space-size=${heapMb} server.js`]: new RegExp(`^ExecStart=/\\S+ --max-old-space-size=${heapMb} server\\.js$`, 'm'),
       [`WorkingDirectory=${prefix}/current`]: new RegExp(`^WorkingDirectory=${prefix}/current$`, 'm'),
       'Restart=always': /^Restart=always$/m,
@@ -125,6 +126,9 @@ try {
     }
     for (const [label, re] of Object.entries(expectUnit)) check(`unit: ${label}`, re.test(unit), unit)
     check('unit: no secret inside', !unit.includes(SECRET), unit)
+    // Next 14.2 builds middleware req.url from the bind hostname: HOSTNAME=127.0.0.1 turns the unauthenticated
+    // redirect into an absolute, wrong Location (https://localhost:<port>/login); only HOSTNAME=localhost keeps it relative.
+    check('unit: never binds HOSTNAME=127.0.0.1', !/HOSTNAME=127\.0\.0\.1/.test(unit), unit)
     if (unitPath) rmSync(dirname(unitPath), { recursive: true, force: true })
 
     // --rollback: current → the release just before it.
