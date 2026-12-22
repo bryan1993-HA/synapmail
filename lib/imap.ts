@@ -1,5 +1,6 @@
-import { ImapFlow } from 'imapflow'
+import { ImapFlow, type FetchMessageObject } from 'imapflow'
 import { simpleParser } from 'mailparser'
+import { normalizeInReplyTo, normalizeReferences } from './replyHeaders'
 import { decrypt } from './encrypt'
 import { refreshAccessToken } from './msOAuth'
 import { query } from './db'
@@ -143,6 +144,23 @@ export async function createClient(account: AccountConfig): Promise<ImapFlow> {
   return client
 }
 
+/**
+ * `References` is not in the ENVELOPE (RFC 3501 §7.4.2 stops at `In-Reply-To`): the list and
+ * the thread ask for it as a raw header field, in the SAME fetch as the envelope.
+ */
+const REFERENCES_HEADER = 'references'
+
+/**
+ * One field of the raw header section a fetch with `headers: [...]` hands over (a Buffer of
+ * MIME lines), its folded continuation lines joined — `References` and `List-Unsubscribe` are
+ * routinely folded, and a first-line-only read truncated them.
+ */
+function rawHeader(msg: FetchMessageObject, name: string): string | undefined {
+  if (!Buffer.isBuffer(msg.headers)) return undefined
+  const match = msg.headers.toString('utf8').match(new RegExp(`^${name}:[ \\t]*(.*(?:\\r?\\n[ \\t]+.*)*)`, 'im'))
+  return match?.[1].replace(/\r?\n[ \t]+/g, ' ').trim() || undefined
+}
+
 export async function listMessages(
   account: AccountConfig,
   folder: string,
@@ -189,26 +207,15 @@ export async function listMessages(
       for await (const msg of client.fetch(pageSeqs as unknown as string, {
         uid: true, flags: true, envelope: true, bodyStructure: true, internalDate: true,
         size: true,
-        headers: ['list-unsubscribe', 'x-priority'],
+        headers: ['list-unsubscribe', 'x-priority', REFERENCES_HEADER],
       } as Parameters<typeof client.fetch>[1])) {
         const subject = msg.envelope?.subject ?? '(no subject)'
-        // Thread ID: use In-Reply-To from envelope if available (chained reply), else normalized subject
-        const inReplyTo = (msg.envelope as Record<string, unknown>)?.inReplyTo as string | undefined
-        const threadId = inReplyTo
-          ? inReplyTo.trim().replace(/[<>]/g, '').split(/\s+/)[0]
-          : normalizeSubjectForThread(subject)
+        // Thread ID: the parent's id when the message is a reply, else the normalized subject
+        const inReplyTo = normalizeInReplyTo(msg.envelope?.inReplyTo)
+        const threadId = inReplyTo ? inReplyTo.slice(1, -1) : normalizeSubjectForThread(subject)
 
-        // Parse optional headers and size fetched in batch (cast via unknown — imapflow dynamic fields)
-        // imapflow v1 returns headers as a Buffer (raw MIME bytes), not a Map
-        const msgAny = msg as unknown as Record<string, unknown>
-        const hdrBuf = msgAny.headers as Buffer | undefined
-        const hdrText = Buffer.isBuffer(hdrBuf) ? hdrBuf.toString('utf8') : ''
-        const getHeader = (name: string): string | undefined => {
-          const match = hdrText.match(new RegExp(`^${name}:\\s*(.+)`, 'im'))
-          return match?.[1]?.trim()
-        }
-        const listUnsub = getHeader('list-unsubscribe')
-        const xPriorityRaw = getHeader('x-priority')
+        const listUnsub = rawHeader(msg, 'list-unsubscribe')
+        const xPriorityRaw = rawHeader(msg, 'x-priority')
         const xPriority = xPriorityRaw ? parseInt(xPriorityRaw.trim(), 10) || undefined : undefined
 
         messages.push({
@@ -227,10 +234,12 @@ export async function listMessages(
           isFlagged: msg.flags?.has(FLAG_IMAP_FLAG) ?? false,
           flag: flagFromKeywords(msg.flags),
           hasAttachments: detectAttachments(msg.bodyStructure as unknown as Record<string, unknown>),
+          inReplyTo,
+          references: normalizeReferences(rawHeader(msg, REFERENCES_HEADER)),
           threadId,
           folder,
           accountId: '',
-          size: msgAny.size as number | undefined,
+          size: msg.size,
           listUnsubscribe: listUnsub,
           xPriority,
         })
@@ -388,6 +397,8 @@ export async function getMessage(
       isFlagged: msg.flags?.has(FLAG_IMAP_FLAG) ?? false,
       flag: flagFromKeywords(msg.flags),
       hasAttachments: (parsed.attachments?.length ?? 0) > 0,
+      inReplyTo: normalizeInReplyTo(parsed.inReplyTo ?? msg.envelope?.inReplyTo),
+      references: normalizeReferences(parsed.references),
       bodyHtml: parsed.html || undefined,
       bodyPlain: parsed.text || undefined,
       folder,
@@ -1009,6 +1020,7 @@ async function searchOpenFolder(
       // comme des numéros de séquence (mesuré : 0 message rendu sur 212 trouvés).
       for await (const msg of client.fetch(recentUids.join(','), {
         uid: true, flags: true, envelope: true, bodyStructure: true, internalDate: true,
+        headers: [REFERENCES_HEADER],
       }, { uid: true })) {
         messages.push({
           uid: String(msg.uid),
@@ -1026,6 +1038,8 @@ async function searchOpenFolder(
           isFlagged: msg.flags?.has(FLAG_IMAP_FLAG) ?? false,
           flag: flagFromKeywords(msg.flags),
           hasAttachments: detectAttachments(msg.bodyStructure as unknown as Record<string, unknown>),
+          inReplyTo: normalizeInReplyTo(msg.envelope?.inReplyTo),
+          references: normalizeReferences(rawHeader(msg, REFERENCES_HEADER)),
           folder,
           accountId: '',
         })

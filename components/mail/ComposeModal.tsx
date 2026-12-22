@@ -19,6 +19,7 @@ import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import { useAccountAccent } from '@/components/layout/AccountAvatar'
 import { FORWARD_ERROR, type ForwardedMessages } from '@/lib/forward'
+import { replyThreading } from '@/lib/replyHeaders'
 import useSWR from 'swr'
 import type { Signature, EmailAccount } from '@/types/account'
 import type { Attachment } from '@/types/email'
@@ -45,6 +46,9 @@ interface ComposeModalProps {
   mode: 'compose' | 'reply' | 'replyAll' | 'forward'
   replyTo?: {
     uid: string
+    /** Threading headers of the answered message, as `GET /api/messages/[id]` serves them. */
+    messageId?: string
+    references?: string | null
     from: { name: string; address: string }
     to: { address: string; name?: string }[]
     cc?: { address: string; name?: string }[]
@@ -493,6 +497,9 @@ export function ComposeModal({ mode, replyTo, forwardedMessages, accountEmail, a
     }
     setError(null)
 
+    // In-Reply-To / References of a reply, from the answered message's Message-ID — never its
+    // uid (an IMAP number no mail client can thread on). A forward sends none.
+    const threading = (mode === 'reply' || mode === 'replyAll') && replyTo ? replyThreading(replyTo) : null
     let payload: Record<string, unknown>
 
     if (encrypted) {
@@ -509,7 +516,7 @@ export function ComposeModal({ mode, replyTo, forwardedMessages, accountEmail, a
         bcc: bccTokens.length ? bccTokens : undefined,
         subject,
         text: armored,
-        inReplyTo: (mode === 'reply' || mode === 'replyAll') && replyTo ? replyTo.uid : undefined,
+        ...threading,
         requestReadReceipt: false,
       }
     } else {
@@ -521,7 +528,7 @@ export function ComposeModal({ mode, replyTo, forwardedMessages, accountEmail, a
         bcc: bccTokens.length ? bccTokens : undefined,
         subject,
         html: bodyHtml,
-        inReplyTo: (mode === 'reply' || mode === 'replyAll') && replyTo ? replyTo.uid : undefined,
+        ...threading,
         requestReadReceipt,
       }
 

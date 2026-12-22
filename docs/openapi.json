@@ -1026,10 +1026,11 @@
                   },
                   "inReplyTo": {
                     "type": "string",
-                    "description": "Message-Id of the message being answered."
+                    "description": "Message-ID of the message being answered (`<id>`, the source's `messageId`). Written as the `In-Reply-To` header exactly as given."
                   },
                   "references": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "The source's `references` + \" \" + its `messageId`, `<id>` tokens one space apart. Written as the `References` header exactly as given: never completed, reordered or repaired — see the API reference, \"Replying in a thread\"."
                   },
                   "requestReadReceipt": {
                     "type": "boolean",
@@ -3363,6 +3364,20 @@
           },
           "hasAttachments": {
             "type": "boolean"
+          },
+          "inReplyTo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`In-Reply-To`: one `<id>`; `null` when the header is absent. Absent (no key) on a search hit served by the local search index. In the shape `POST /api/messages/send` accepts — see the API reference, \"Replying in a thread\"."
+          },
+          "references": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`References`: `<id>` tokens one space apart, in header order; `null` when the header is absent. Absent (no key) on a search hit served by the local search index. A reply sends the source's `references` + \" \" + its `messageId`."
           },
           "threadId": {
             "type": "string"

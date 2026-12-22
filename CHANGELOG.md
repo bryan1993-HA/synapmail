@@ -6,6 +6,41 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ---
 
 ## [Unreleased]
+### Added
+- **L'API dit à quel fil appartient un message : `inReplyTo` et `references`** (`lib/replyHeaders.ts`, `lib/imap.ts`,
+  `types/email.ts`). Constat : un bot qui répondait par l'API ne pouvait pas rester dans le fil :
+  `GET /api/messages/[id]` rendait `messageId` mais ni `In-Reply-To` ni `References`, alors que mailparser les fournissait
+  (jetés) ; la liste non plus. Désormais la lecture (`GET /api/messages/[id]`, depuis le message analysé), la liste
+  (`GET /api/messages`, l'en-tête `References` demandé dans le MÊME `FETCH` que `list-unsubscribe` / `x-priority`, zéro
+  aller-retour de plus) et le fil (`GET /api/messages/thread`, chaque message) portent les deux champs dans la forme
+  exacte que `POST /api/messages/send` accepte : des `<id>` séparés d'UNE espace, dans l'ordre de l'en-tête ; `null`
+  quand l'en-tête est absent (jamais `''`, jamais un défaut) ; un jeton sans chevrons n'est pas un identifiant et tombe.
+  Normalisation à UN endroit (`normalizeReferences` / `normalizeInReplyTo`), partagée lecture / liste / fil. Pas de
+  colonne nouvelle : la liste est servie par IMAP, jamais par `messages_cache`. Un résultat de `GET /api/messages/search`
+  servi par l'index local ne porte PAS ces clés (l'index ne tient pas ces en-têtes ; clé absente, pas `null`) — documenté.
+  Documentation : `docs/API.md` (type `Message`, les trois routes, section « Replying in a thread » avec un exemple
+  JSON lecture → réponse), `docs/openapi.json` (schéma `Message`, descriptions des champs du corps de `send` / `draft`),
+  `/llms.txt` (un paragraphe qui nomme les deux champs et lie la section). Bancs : `scripts/check-reply-headers.mjs`
+  (normalisation et constructeur de réponse, pur), `scripts/check-api-docs.mjs` étendu (`llms.txt` nomme les deux champs et son lien
+  atteint un titre réel ; le schéma `Message` du contrat porte les deux champs ; `--break=threadllms`,
+  `--break=threadanchor`, `--break=threadschema`).
+
+### Fixed
+- **« Répondre » de l'interface web cassait le fil chez le destinataire** (`components/mail/ComposeModal.tsx`,
+  `app/(app)/mail/MailClient.tsx`, `lib/replyHeaders.ts`). Le corps envoyé portait `inReplyTo: <uid IMAP>` (ex.
+  `167869`) — un numéro de boîte, pas un Message-ID — et aucun `references` : Outlook ne regroupait pas la réponse.
+  Désormais répondre / répondre à tous envoie `inReplyTo` = le Message-ID du message source et `references` = la chaîne
+  du source + ce Message-ID (chaque identifiant une fois, ordre conservé ; source sans `References` → le seul
+  Message-ID), calculés par `replyThreading()` dans `lib/replyHeaders.ts`, réutilisable par l'API et les bancs. Source
+  sans Message-ID → aucun des deux champs n'est envoyé, jamais l'uid. Le transfert n'envoie rien (inchangé) ; la citation
+  du message d'origine est inchangée. Côté serveur, vérifié par lecture et par banc : `lib/smtp.ts` transmet
+  `In-Reply-To` / `References` à nodemailer TELS QUELS — une chaîne `references` qui ne nomme pas `inReplyTo` part telle
+  quelle, aucune réparation silencieuse (c'est le client qui construit la chaîne). Au passage, `getHeader` (liste / fil)
+  ne lisait que la PREMIÈRE ligne d'un en-tête replié : un `References` ou `List-Unsubscribe` sur plusieurs lignes
+  était tronqué — corrigé à la source (`rawHeader`, continuation `CRLF + espace` jointe). Bancs :
+  `scripts/check-send-threading.mjs` (faux transport nodemailer : en-têtes reçus tels quels, rien d'inventé).
+
+
 ### Fixed
 - **L'aperçu du favicon choisi par l'administrateur ne passe plus par une URL dérivée du fichier**
   (`components/admin/BrandingSection.tsx`) : l'analyse CodeQL signalait en « haute » le fichier choisi → `URL.createObjectURL()`

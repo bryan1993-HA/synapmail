@@ -418,6 +418,8 @@ export function MailClient() {
 
   const composeReplyToProp = composeReplyTo ? {
     uid: composeReplyTo.uid,
+    messageId: composeReplyTo.messageId,
+    references: composeReplyTo.references,
     from: composeReplyTo.from,
     to: composeReplyTo.to,
     cc: composeReplyTo.cc,
