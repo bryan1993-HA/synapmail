@@ -19,6 +19,8 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DOCKERFILE="$REPO_ROOT/Dockerfile"
+COMPOSE_FILE="$REPO_ROOT/docker-compose.yml"
+APP_SERVICE="synapmail"
 SERVICE_USER="synapmail"
 KEEP_RELEASES=3
 LOGIN_WAIT_SECONDS=60
@@ -198,6 +200,24 @@ node_heap_mb() {
   sed -n 's/.*--max-old-space-size=\([0-9][0-9]*\).*/\1/p' "$DOCKERFILE" | head -n 1
 }
 
+# docker-compose.yml is the single source of the memory ceiling: `services.synapmail.deploy.resources.limits.memory`.
+compose_memory_limit() {
+  awk -v service="$APP_SERVICE" '
+    /^  [A-Za-z0-9_.-]+:[ \t]*$/ { current = $1; sub(/:$/, "", current); in_limits = 0 }
+    current != service { next }
+    /^[ \t]+limits:[ \t]*$/ { match($0, /^[ \t]*/); limits_indent = RLENGTH; in_limits = 1; next }
+    in_limits { match($0, /^[ \t]*/); if (RLENGTH <= limits_indent) in_limits = 0 }
+    in_limits && /^[ \t]+memory:/ { print $2; exit }
+  ' "$COMPOSE_FILE"
+}
+
+# compose writes `1g` / `512m` (a trailing `b` is accepted); systemd wants `1G` / `512M`.
+systemd_memory() {
+  local value="$1"
+  [[ "$value" =~ ^([0-9]+)([kmgKMG])?[bB]?$ ]] || return 1
+  printf '%s%s' "${BASH_REMATCH[1]}" "$(printf '%s' "${BASH_REMATCH[2]:-}" | tr '[:lower:]' '[:upper:]')"
+}
+
 build_release() {
   local sha release src dst
   step "build ($REPO_ROOT)"
@@ -245,9 +265,12 @@ prune_releases() {
 }
 
 write_unit() {
-  local heap node_bin unit_file
+  local heap node_bin unit_file compose_limit memory_max
   heap="$(node_heap_mb)"
   [ -n "$heap" ] || die "could not read --max-old-space-size from $DOCKERFILE"
+  compose_limit="$(compose_memory_limit)"
+  [ -n "$compose_limit" ] || die "could not read services.$APP_SERVICE.deploy.resources.limits.memory from $COMPOSE_FILE: the unit's MemoryMax= takes that value so both modes share one ceiling; add it (e.g. 'memory: 1g'), then re-run"
+  memory_max="$(systemd_memory "$compose_limit")" || die "unsupported memory limit '$compose_limit' under services.$APP_SERVICE in $COMPOSE_FILE: use <number>[k|m|g] (e.g. 1g, 512m), then re-run"
   node_bin="$(command -v node)"
   step "systemd unit $UNIT_NAME"
   if [ "$DRY_RUN" -eq 1 ]; then
@@ -276,6 +299,8 @@ Environment=PORT=$PORT
 Environment=HOSTNAME=localhost
 Environment=NODE_OPTIONS=--dns-result-order=ipv4first
 ExecStart=$node_bin --max-old-space-size=$heap server.js
+# Same ceiling as the container (docker-compose.yml limits.memory): a runaway app is killed before it saturates the host.
+MemoryMax=$memory_max
 Restart=always
 RestartSec=3
 NoNewPrivileges=true

@@ -12,14 +12,17 @@
  *           `Dockerfile` runner stage (the bench reads the Dockerfile, the script too — one
  *           source), `--max-old-space-size` equal to the Dockerfile's, an atomic `current`
  *           switch (`ln -sfn` + `mv -T`), retention of the 3 newest releases, a systemd unit
- *           with the expected keys, a wait on `GET /login`, and no secret echoed.
+ *           with the expected keys, a wait on `GET /login`, and no secret echoed. The unit's
+ *           `MemoryMax=` equals the `synapmail` service memory limit in `docker-compose.yml`
+ *           (same ceiling in both modes; compose `1g` -> systemd `1G`), and the script refuses a
+ *           compose file without that limit. `postgres` is capped too.
  *  refusals: unknown option, docker-only/server-only option mixes, `--rollback` with no
  *           previous release, no `--mode` without a terminal.
  *
  *   node scripts/check-installer.mjs
  */
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -27,6 +30,7 @@ import { fileURLToPath } from 'node:url'
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
 const SCRIPT = join(ROOT, 'scripts', 'install.sh')
 const DOCKERFILE = readFileSync(join(ROOT, 'Dockerfile'), 'utf8')
+const COMPOSE = readFileSync(join(ROOT, 'docker-compose.yml'), 'utf8')
 const SECRET = 'bench-secret-do-not-print-7f3a'
 
 const failures = []
@@ -41,8 +45,8 @@ if (!existsSync(SCRIPT)) {
   process.exit(1)
 }
 
-const run = (args, input = '') => {
-  const r = spawnSync('bash', [SCRIPT, ...args], { encoding: 'utf8', input, env: { ...process.env, LC_ALL: 'C' } })
+const run = (args, input = '', script = SCRIPT) => {
+  const r = spawnSync('bash', [script, ...args], { encoding: 'utf8', input, env: { ...process.env, LC_ALL: 'C' } })
   return { code: r.status, out: r.stdout ?? '', err: r.stderr ?? '', all: `${r.stdout ?? ''}${r.stderr ?? ''}` }
 }
 
@@ -53,6 +57,17 @@ const copies = [...runnerStage.matchAll(/^COPY --from=\S+(?: --chown=\S+)? \/app
 const heapMb = DOCKERFILE.match(/--max-old-space-size=(\d+)/)?.[1]
 check('Dockerfile runner stage lists at least 4 copies', copies.length >= 4, JSON.stringify(copies))
 check('Dockerfile pins --max-old-space-size', Boolean(heapMb), 'no --max-old-space-size in the Dockerfile CMD')
+
+// docker-compose.yml is the single source of the memory ceiling: `services.<name>.deploy.resources.limits.memory`.
+const composeMemoryLimit = (name) => {
+  const block = COMPOSE.match(new RegExp(`^  ${name}:\\n((?:(?!^  \\S|^\\S)[\\s\\S])*)`, 'm'))?.[1] ?? ''
+  return block.match(/^\s+limits:\n\s+memory:[ \t]*(\S+)/m)?.[1]
+}
+// compose takes `1g` / `512m` (optionally `1gb`); systemd wants `1G` / `512M`.
+const toSystemdMemory = (v) => v.replace(/^(\d+)([kmg])?b?$/i, (_, n, u = '') => n + u.toUpperCase())
+const appLimit = composeMemoryLimit('synapmail')
+check('compose: synapmail has a memory limit', Boolean(appLimit), 'no deploy.resources.limits.memory under services.synapmail')
+check('compose: postgres has a memory limit', Boolean(composeMemoryLimit('postgres')), 'no deploy.resources.limits.memory under services.postgres')
 
 const tmp = mkdtempSync(join(tmpdir(), 'synapmail-installer-'))
 try {
@@ -116,6 +131,7 @@ try {
       'Environment=PORT=3501': /^Environment=PORT=3501$/m,
       'Environment=HOSTNAME=localhost': /^Environment=HOSTNAME=localhost$/m,
       'Environment=NODE_OPTIONS=--dns-result-order=ipv4first': /^Environment=NODE_OPTIONS=--dns-result-order=ipv4first$/m,
+      [`MemoryMax=${toSystemdMemory(appLimit ?? '')} (the compose limit, systemd units)`]: new RegExp(`^MemoryMax=${toSystemdMemory(appLimit ?? '')}$`, 'm'),
       [`ExecStart=... --max-old-space-size=${heapMb} server.js`]: new RegExp(`^ExecStart=/\\S+ --max-old-space-size=${heapMb} server\\.js$`, 'm'),
       [`WorkingDirectory=${prefix}/current`]: new RegExp(`^WorkingDirectory=${prefix}/current$`, 'm'),
       'Restart=always': /^Restart=always$/m,
@@ -155,6 +171,18 @@ try {
     writeFileSync(clash, `DATABASE_URL=postgresql://u:${SECRET}@127.0.0.1:5432/db\nPORT=3000\n`)
     const clashed = run(['--mode=server', '--dry-run', `--prefix=${prefix}`, `--env-file=${clash}`])
     check('server: refuses an env file that sets PORT or HOSTNAME', clashed.code !== 0 && /PORT.*--port/.test(clashed.err), clashed.all)
+
+    // A compose file without the synapmail memory limit: the unit cannot carry MemoryMax=, so the script must refuse
+    // and say where the value is read from. Same script + Dockerfile, copied next to a stripped docker-compose.yml.
+    const fake = join(tmp, 'nolimit')
+    mkdirSync(join(fake, 'scripts'), { recursive: true })
+    copyFileSync(SCRIPT, join(fake, 'scripts', 'install.sh'))
+    copyFileSync(join(ROOT, 'Dockerfile'), join(fake, 'Dockerfile'))
+    writeFileSync(join(fake, 'docker-compose.yml'), COMPOSE.replace(/^ +limits:\n +memory:[^\n]*\n/gm, ''))
+    const noLimit = run(['--mode=server', '--dry-run', `--prefix=${prefix}`, `--env-file=${envFile}`], '', join(fake, 'scripts', 'install.sh'))
+    check('server: refuses a compose file without the synapmail memory limit',
+      noLimit.code !== 0 && /limits\.memory/.test(noLimit.err) && /docker-compose\.yml/.test(noLimit.err), noLimit.all)
+    check('server: without the compose limit no unit is written', !/MemoryMax=/.test(noLimit.out), noLimit.out)
   }
 
   // ── refusals ─────────────────────────────────────────────────────────────────

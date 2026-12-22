@@ -148,6 +148,8 @@ sudo scripts/install.sh --rollback --name=synapmail --port=3000
 
 Options: `--mode=docker|server`, `--name=NAME` (unit + install name, lets prod and staging coexist), `--port=PORT` (the unit sets `HOSTNAME=localhost` + `NODE_OPTIONS=--dns-result-order=ipv4first`, so Node binds `127.0.0.1` and Next keeps the login redirect relative), `--prefix=DIR` (default `/opt/NAME`), `--env-file=FILE` (default `PREFIX/.env`, chmod 600, never copied into a release — do not set `PORT`/`HOSTNAME` in it, the unit does), `--rollback`, `--dry-run` (prints every action, runs nothing), `--help`. The `.env` is read as-is: `DATABASE_URL` must point at your PostgreSQL (`apt-get install postgresql` or the Compose container with its port published on `127.0.0.1`). Put a reverse proxy (nginx) in front of `127.0.0.1:<port>`.
 
+Memory ceiling, both modes: the unit gets `MemoryMax=` equal to the `synapmail` service `deploy.resources.limits.memory` in `docker-compose.yml` (one source; `postgres` is capped there too), so a runaway app cannot saturate the host. A native PostgreSQL is not installed by the script: give it its own cap with a drop-in, e.g. `systemctl set-property postgresql@16-main MemoryMax=1G`.
+
 ---
 
 ### Option A — Docker Compose with pre-built image _(recommended — no build required)_

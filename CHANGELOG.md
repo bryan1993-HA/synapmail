@@ -28,6 +28,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   ou `HOSTNAME` sont refusés avec la consigne. Aucun secret affiché, le `.env` n'est jamais copié dans une release.
   README mis à jour (section « Installer script » en tête d'Installation, l'option D renvoie au mode `server`). Banc : `scripts/check-installer.mjs` (pur, `--dry-run` dans chaque mode, compare au
   Dockerfile ; 59 contrôles) + `shellcheck`, branchés dans `verify.sh`.
+  Plafond mémoire dans les deux modes : `postgres` reçoit aussi `deploy.resources.limits.memory: 1g` dans
+  `docker-compose.yml`, et l'unité systemd porte `MemoryMax=` LU depuis la limite du service `synapmail` du même
+  fichier (`1g` → `1G`, refus clair si elle manque) — une application qui s'emballe ne sature plus l'hôte.
 ### Fixed
 - **L'aperçu du favicon choisi par l'administrateur ne passe plus par une URL dérivée du fichier**
   (`components/admin/BrandingSection.tsx`) : l'analyse CodeQL signalait en « haute » le fichier choisi → `URL.createObjectURL()`

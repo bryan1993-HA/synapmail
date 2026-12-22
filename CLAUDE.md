@@ -220,6 +220,7 @@ scripts/install.sh --mode=docker                                        # compos
 sudo scripts/install.sh --mode=server --name=synapmail-staging --port=3501   # release under /opt/<name>/releases, systemd unit <name>.service
 sudo scripts/install.sh --rollback --name=synapmail-staging --port=3501      # repoint `current` to the previous release
 scripts/install.sh --mode=server --dry-run                              # prints the plan, runs nothing (works on a Mac)
+# server mode writes MemoryMax= from docker-compose.yml services.synapmail deploy.resources.limits.memory (same ceiling as the container)
 ```
 
 Docker Compose: `/mnt/stockage/docker/synapmail/docker-compose.yml`
